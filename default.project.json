@@ -1,0 +1,74 @@
+{
+  "name": "MowAMillion",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "MowAMillion": {
+        "$path": "src/shared"
+      }
+    },
+    "ServerScriptService": {
+      "MowAMillion": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "MowAMillionClient": {
+          "$path": "src/client"
+        }
+      }
+    },
+    "Workspace": {
+      "World": {
+        "$path": "assets/World.rbxm"
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 14.5,
+        "Brightness": 2.6,
+        "Ambient": [0.431, 0.431, 0.471],
+        "OutdoorAmbient": [0.588, 0.588, 0.627],
+        "EnvironmentDiffuseScale": 0.6,
+        "EnvironmentSpecularScale": 0.4,
+        "GlobalShadows": true
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.28,
+          "Offset": 0.2,
+          "Color": [0.784, 0.882, 1.0],
+          "Decay": [0.471, 0.627, 0.824],
+          "Glare": 0.2,
+          "Haze": 1
+        }
+      },
+      "ColorCorrection": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": {
+          "Saturation": 0.18,
+          "Contrast": 0.06,
+          "Brightness": 0.02,
+          "TintColor": [1.0, 0.98, 0.941]
+        }
+      },
+      "Bloom": {
+        "$className": "BloomEffect",
+        "$properties": {
+          "Intensity": 0.35,
+          "Size": 24,
+          "Threshold": 1.6
+        }
+      },
+      "SunRays": {
+        "$className": "SunRaysEffect",
+        "$properties": {
+          "Intensity": 0.04,
+          "Spread": 0.6
+        }
+      }
+    }
+  }
+}

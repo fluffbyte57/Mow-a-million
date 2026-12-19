@@ -1,0 +1,31 @@
+# Mow A Million
+
+A cozy Roblox incremental simulator: **mow grass, earn cash, buy better mowers, unlock bigger fields, rebirth.**
+
+## Project layout (Rojo 7.7)
+
+| Path | Studio location | What |
+|---|---|---|
+| `src/shared/Config/` | `ReplicatedStorage.MowAMillion.Config` | All balance & content: mowers, areas, upgrades, paints, retention, monetization, rebirth |
+| `src/shared/Shared/` | `ReplicatedStorage.MowAMillion.Shared` | Grid math and number formatting used by client + server |
+| `src/server/` | `ServerScriptService.MowAMillion` | `Main` entry + services (data, economy, grass validation, mowers, shop, retention, monetization, analytics) |
+| `src/client/` | `StarterPlayerScripts.MowAMillionClient` | `Main` entry + grass rendering, effects, sound, HUD, panels, auto-mow |
+| `assets/World.rbxm` | `Workspace.World` | The built map (5 areas, gates, decor, spawn) |
+
+## Working with it
+
+```powershell
+aftman install          # installs the pinned Rojo
+rojo serve              # then click Connect in the Rojo Studio plugin
+rojo build -o MowAMillion.rbxl   # build a place file from the repo
+```
+
+Editing in Studio instead? Keep the Rojo plugin connected (two-way sync is off by default), or copy changes back into `src/`.
+
+## Before publishing
+
+1. **Monetization IDs** – every `id = 0` in `src/shared/Config/Monetization.luau` is a placeholder. Create the game passes / developer products in Creator Hub and paste the IDs.
+2. **Data stores** – work once the place is published (Game Settings > Security > Studio Access to API Services for Studio testing).
+3. Optional: set `Workspace.PlayerScriptsUseInputActionSystem` = Enabled and pick the Character Controller Library in Avatar Settings.
+
+Studio-only helpers (never active in live servers): `STUDIO_TEST_GRANTS` in Monetization config and the `DebugCash` request.
