@@ -22,7 +22,11 @@ function Format.Number(n: number): string
 	else
 		s = string.format("%.2f", math.floor(v * 100) / 100)
 	end
-	s = s:gsub("%.?0+$", "")
+	-- Trim trailing zeros only after a decimal point ("1.50" -> "1.5", "2.00" -> "2"),
+	-- never from whole numbers ("150" must stay "150").
+	if s:find("%.") then
+		s = s:gsub("0+$", ""):gsub("%.$", "")
+	end
 	return s .. SUFFIXES[i]
 end
 

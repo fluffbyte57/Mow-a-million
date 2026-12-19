@@ -138,7 +138,9 @@ local function buildDealership(dealer: Model)
 			{ name = "Title", size = 22, color = Color3.new(1, 1, 1) },
 			{ name = "Stats", size = 15, color = Color3.fromRGB(220, 235, 255) },
 			{ name = "Status", size = 20, color = Color3.fromRGB(140, 255, 140) },
-		}, 8)
+		})
+		-- Fixed pixel size (never giant up close); only show for nearby podiums.
+		bb.MaxDistance = 24
 		bb.Title.Text = cfg.name
 		bb.Stats.Text = string.format("📏 %.1f  ⚡ %d  💰 x%s", cfg.radius, cfg.speed, if cfg.mult < 10 then (string.format("%.1f", cfg.mult):gsub("%.0$", "")) else Format.Number(cfg.mult))
 		bb.Status.Text = Format.Cash(cfg.price)
@@ -186,7 +188,8 @@ local function buildMarket(market: Model)
 			{ name = "Title", size = 22, color = Color3.new(1, 1, 1) },
 			{ name = "Stats", size = 15, color = Color3.fromRGB(255, 240, 200) },
 			{ name = "Status", size = 20, color = Color3.fromRGB(140, 255, 140) },
-		}, 7)
+		})
+		bb.MaxDistance = 22
 		bb.Title.Text = u.icon .. " " .. u.name
 		bb.Stats.Text = u.description
 		local pp = prompt(crate, "UpgradePrompt", u.name, "Upgrade", 9)
