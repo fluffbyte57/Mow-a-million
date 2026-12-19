@@ -1,7 +1,8 @@
 -- MOW A MILLION :: LeaderboardService
 -- Server board (richest players in this server) and a global board of the
--- most grass mowed of all time, with avatar statues of the top 3.
--- Global scores live in OrderedDataStore "MowAMillion_Grass", keyed by
+-- most money earned of all time (lifetime cash, so spending or rebirthing
+-- never drops you), with avatar statues of the top 3.
+-- Global scores live in OrderedDataStore "MowAMillion_Money", keyed by
 -- tostring(UserId), so it can also be registered as Roblox's built-in
 -- Global leaderboard in Creator Hub.
 local DataStoreService = game:GetService("DataStoreService")
@@ -11,7 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Root = ReplicatedStorage:WaitForChild("MowAMillion")
 local Format = require(Root.Shared.Format)
 
-local STORE_NAME = "MowAMillion_Grass"
+local STORE_NAME = "MowAMillion_Money"
 local ROWS = 10
 local SERVER_REFRESH = 3
 local GLOBAL_REFRESH = 120
@@ -217,10 +218,10 @@ end
 
 function LB.WriteScore(player: Player)
 	local data = G.Data.Get(player)
-	if not store or not data or data.grass <= 0 then return end
+	if not store or not data or data.lifetimeCash <= 0 then return end
 	pcall(function()
 		-- OrderedDataStore SetAsync takes no userIds argument.
-		store:SetAsync(tostring(player.UserId), math.floor(data.grass))
+		store:SetAsync(tostring(player.UserId), math.floor(data.lifetimeCash))
 	end)
 end
 
@@ -249,8 +250,8 @@ local function refreshGlobal()
 		for _, e in top do seen[e.userId] = true end
 		for _, p in Players:GetPlayers() do
 			local data = G.Data.Get(p)
-			if data and data.grass > 0 and not seen[p.UserId] then
-				table.insert(top, { userId = p.UserId, value = data.grass })
+			if data and data.lifetimeCash > 0 and not seen[p.UserId] then
+				table.insert(top, { userId = p.UserId, value = data.lifetimeCash })
 			end
 		end
 		table.sort(top, function(a, b) return a.value > b.value end)
@@ -258,12 +259,12 @@ local function refreshGlobal()
 	local rows = {}
 	for i, e in top do
 		if i > ROWS then break end
-		rows[i] = { name = nameFor(e.userId), value = Format.Number(e.value) .. " grass" }
+		rows[i] = { name = nameFor(e.userId), value = Format.Cash(e.value) .. " earned" }
 	end
 	setRows("GlobalBoard", rows, if live then "Be the first on the board!" else "Loading...")
 	for rank = 1, 3 do
 		local e = top[rank]
-		task.spawn(setStatue, rank, e and e.userId, e and (Format.Number(e.value) .. " grass"))
+		task.spawn(setStatue, rank, e and e.userId, e and (Format.Cash(e.value) .. " earned"))
 	end
 end
 
