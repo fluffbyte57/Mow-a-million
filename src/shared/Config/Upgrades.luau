@@ -14,9 +14,9 @@ export type Upgrade = {
 }
 
 local Upgrades: { Upgrade } = {
-	{ id = "width", name = "Wider Blades", icon = "📏", description = "+0.4 cutting radius", baseCost = 25, growth = 1.55, maxLevel = 25, perLevel = 0.4 },
-	{ id = "engine", name = "Turbo Engine", icon = "⚡", description = "+0.6 mowing speed", baseCost = 40, growth = 1.65, maxLevel = 20, perLevel = 0.6 },
-	{ id = "value", name = "Golden Clippings", icon = "💰", description = "+10% cash per grass", baseCost = 60, growth = 1.5, maxLevel = 50, perLevel = 0.10 },
+	{ id = "width", name = "Wider Blades", icon = "📏", description = "+0.3 cutting radius", baseCost = 25, growth = 1.55, maxLevel = 20, perLevel = 0.3 },
+	{ id = "engine", name = "Turbo Engine", icon = "⚡", description = "+0.5 mowing speed", baseCost = 40, growth = 1.65, maxLevel = 16, perLevel = 0.5 },
+	{ id = "value", name = "Golden Clippings", icon = "💰", description = "+5% cash per grass", baseCost = 75, growth = 1.5, maxLevel = 40, perLevel = 0.05 },
 }
 
 local byId: { [string]: Upgrade } = {}

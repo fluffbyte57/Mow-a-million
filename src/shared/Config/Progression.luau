@@ -4,8 +4,8 @@
 local M = {}
 
 M.Rebirth = {
-	baseCost = 1000000, -- cash needed for the first rebirth
-	costGrowth = 3, -- each rebirth costs this much more
+	baseCost = 50000000, -- cash needed for the first rebirth (~1-1.5h into a first run)
+	costGrowth = 4, -- each rebirth costs this much more
 	cashBonusPer = 0.5, -- +50% cash per rebirth (additive)
 	startCashPer = 250, -- start each run with a little cash per rebirth
 }
