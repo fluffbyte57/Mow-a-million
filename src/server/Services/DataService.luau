@@ -110,7 +110,11 @@ function DataService.Save(player: Player): boolean
 		-- No data store (Studio without API access): treat as saved so testing works.
 		return RunService:IsStudio()
 	end
-	if not profile.canSave then return false end
+	if not profile.canSave then
+		-- Live servers: never overwrite a save we failed to load. Studio without API
+		-- access: pretend it saved so test purchases and flows still work.
+		return RunService:IsStudio()
+	end
 	local data = profile.data
 	local ok, err = pcall(function()
 		store:UpdateAsync(key(player), function()

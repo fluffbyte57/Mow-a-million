@@ -2,7 +2,8 @@
 -- MOW A MILLION :: Central monetization config
 --
 -- ============================ READ ME ============================
--- Every `id = 0` below is a PLACEHOLDER. No real IDs are hardcoded.
+-- IDs below are the real passes/products of universe 10790992652 (created 2026-12-19).
+-- A new item you add here can start with id = 0 until it exists in Creator Hub.
 -- 1. Publish the game, then create each Game Pass / Developer Product in
 --    Creator Hub > your experience > Monetization.
 -- 2. Paste the numeric ID into `id` here. Prices (`robux`) are shown in
@@ -15,15 +16,15 @@
 
 local M = {}
 
-M.STUDIO_TEST_GRANTS = true
+M.STUDIO_TEST_GRANTS = false
 
 -- Game passes: permanent perks.
 M.Passes = {
-	VIP = { id = 0, robux = 249, name = "VIP", icon = "👑", description = "VIP name tag, VIP Diamond paint and +20% cash." },
-	DoubleCash = { id = 0, robux = 399, name = "2x Cash", icon = "💵", description = "Double all cash from mowing, forever." },
-	DoubleCutting = { id = 0, robux = 299, name = "2x Cutting Power", icon = "✂️", description = "+35% cutting width and every cut counts as 2 grass." },
-	AutoMow = { id = 0, robux = 199, name = "Auto-Mow", icon = "🤖", description = "Toggle auto-mow: your character mows the field for you." },
-	SkinPack = { id = 0, robux = 149, name = "Exclusive Skins", icon = "🎨", description = "Unlocks the Lava Rush and Galaxy mower paints." },
+	VIP = { id = 2132752223, robux = 249, name = "VIP", icon = "👑", description = "VIP name tag, VIP Diamond paint and +20% cash." },
+	DoubleCash = { id = 2130796281, robux = 399, name = "2x Cash", icon = "💵", description = "Double all cash from mowing, forever." },
+	DoubleCutting = { id = 2128972556, robux = 299, name = "2x Cutting Power", icon = "✂️", description = "+35% cutting width and every cut counts as 2 grass." },
+	AutoMow = { id = 2130754429, robux = 199, name = "Auto-Mow", icon = "🤖", description = "Toggle auto-mow: your character mows the field for you." },
+	SkinPack = { id = 2128898358, robux = 149, name = "Exclusive Skins", icon = "🎨", description = "Unlocks the Lava Rush and Galaxy mower paints." },
 }
 
 -- Developer products: repeatable purchases. `grant` is handled in MonetizationService.
@@ -31,12 +32,12 @@ M.Passes = {
 --  kind "cash"   : gives cash = current earning rate * `minutesOfEarnings` (min `minCash`)
 --  kind "paint"  : unlocks a cosmetic paint (`paint` id)
 M.Products = {
-	CashBoost15 = { id = 0, robux = 49, name = "2x Cash (15 min)", icon = "⏱️", kind = "boost", boost = "cash", minutes = 15, description = "Double cash for 15 minutes. Stacks time." },
-	LuckBoost15 = { id = 0, robux = 39, name = "Golden Luck (15 min)", icon = "🍀", kind = "boost", boost = "luck", minutes = 15, description = "Triple golden-clipping chance for 15 minutes." },
-	CashSmall = { id = 0, robux = 29, name = "Pocket Cash", icon = "💸", kind = "cash", minutesOfEarnings = 10, minCash = 500, description = "About 10 minutes of your current earnings." },
-	CashMedium = { id = 0, robux = 99, name = "Wallet of Cash", icon = "💰", kind = "cash", minutesOfEarnings = 45, minCash = 2500, description = "About 45 minutes of your current earnings." },
-	CashLarge = { id = 0, robux = 299, name = "Vault of Cash", icon = "🏦", kind = "cash", minutesOfEarnings = 180, minCash = 12000, description = "About 3 hours of your current earnings." },
-	CosmeticBundle = { id = 0, robux = 99, name = "Candy Pop Paint", icon = "🍬", kind = "paint", paint = "candy", description = "A sweet limited paint for any mower." },
+	CashBoost15 = { id = 3748464978, robux = 49, name = "2x Cash (15 min)", icon = "⏱️", kind = "boost", boost = "cash", minutes = 15, description = "Double cash for 15 minutes. Stacks time." },
+	LuckBoost15 = { id = 3748464982, robux = 39, name = "Golden Luck (15 min)", icon = "🍀", kind = "boost", boost = "luck", minutes = 15, description = "Triple golden-clipping chance for 15 minutes." },
+	CashSmall = { id = 3748464989, robux = 29, name = "Pocket Cash", icon = "💸", kind = "cash", minutesOfEarnings = 10, minCash = 500, description = "About 10 minutes of your current earnings." },
+	CashMedium = { id = 3748464992, robux = 99, name = "Wallet of Cash", icon = "💰", kind = "cash", minutesOfEarnings = 45, minCash = 2500, description = "About 45 minutes of your current earnings." },
+	CashLarge = { id = 3748464997, robux = 299, name = "Vault of Cash", icon = "🏦", kind = "cash", minutesOfEarnings = 180, minCash = 12000, description = "About 3 hours of your current earnings." },
+	CosmeticBundle = { id = 3748464999, robux = 99, name = "Candy Pop Paint", icon = "🍬", kind = "paint", paint = "candy", description = "A sweet limited paint for any mower." },
 }
 
 -- Perk values (kept here so balance is in one place)

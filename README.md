@@ -24,7 +24,7 @@ Editing in Studio instead? Keep the Rojo plugin connected (two-way sync is off b
 
 ## Before publishing
 
-1. **Monetization IDs** – every `id = 0` in `src/shared/Config/Monetization.luau` is a placeholder. Create the game passes / developer products in Creator Hub and paste the IDs.
+1. **Monetization IDs** – live. Published as universe `10790992652`; the 5 game passes and 6 developer products in `src/shared/Config/Monetization.luau` are real. Add icons for them in Creator Hub. A new item can use `id = 0` until it exists.
 2. **Data stores** – work once the place is published (Game Settings > Security > Studio Access to API Services for Studio testing).
 3. Optional: set `Workspace.PlayerScriptsUseInputActionSystem` = Enabled and pick the Character Controller Library in Avatar Settings.
 
