@@ -3,9 +3,89 @@ local RunService = game:GetService("RunService")
 
 local State = require(script.Parent.State)
 local Areas = require(State.Root.Config.Areas)
+local Mowers = require(State.Root.Config.Mowers)
+local Upgrades = require(State.Root.Config.Upgrades)
 local Format = require(State.Root.Shared.Format)
+local Panels = require(script.Parent.Panels)
+
+local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local WorldClient = {}
+
+local GREEN = Color3.fromRGB(120, 255, 130)
+local GOLD = Color3.fromRGB(255, 215, 70)
+local RED = Color3.fromRGB(255, 120, 110)
+local GRAY = Color3.fromRGB(200, 205, 215)
+
+local function plazaPart(...: string): Instance?
+	local node: Instance? = workspace:FindFirstChild("World")
+	for _, name in { "Plaza", ... } do
+		node = node and node:FindFirstChild(name)
+	end
+	return node
+end
+
+-- Per-player labels and prompts on the dealership podiums and market crates.
+local function updatePlaza(snap)
+	if not snap then return end
+	local displays = plazaPart("Dealership", "Displays")
+	if displays then
+		for _, holder in displays:GetChildren() do
+			local id = holder:GetAttribute("MowerId")
+			local cfg = id and Mowers[id]
+			local anchor = holder:FindFirstChild("Anchor")
+			local info = anchor and anchor:FindFirstChild("Info")
+			local prompt = anchor and anchor:FindFirstChild("MowerPrompt") :: ProximityPrompt?
+			if cfg and info and prompt then
+				local status = info:FindFirstChild("Status") :: TextLabel
+				if id == snap.equippedMower then
+					status.Text, status.TextColor3 = "✅ EQUIPPED", GREEN
+					prompt.Enabled = false
+				elseif id <= snap.highestMower then
+					status.Text, status.TextColor3 = "OWNED", GRAY
+					prompt.ActionText, prompt.Enabled = "Equip", true
+				elseif id == snap.highestMower + 1 then
+					if snap.rebirths < cfg.rebirths then
+						status.Text, status.TextColor3 = "🔒 Needs Rebirth " .. cfg.rebirths, RED
+						prompt.Enabled = false
+					else
+						local afford = snap.cash >= cfg.price
+						status.Text = Format.Cash(cfg.price) .. (if afford then "  ⭐ BUY NOW" else "")
+						status.TextColor3 = if afford then GOLD else Color3.new(1, 1, 1)
+						prompt.ActionText, prompt.Enabled = "Buy " .. Format.Cash(cfg.price), true
+					end
+				else
+					status.Text, status.TextColor3 = "🔒 " .. Format.Cash(cfg.price), GRAY
+					prompt.Enabled = false
+				end
+			end
+		end
+	end
+	local crates = plazaPart("Market", "Crates")
+	if crates then
+		for _, holder in crates:GetChildren() do
+			local u = Upgrades.ById[holder:GetAttribute("UpgradeId") or ""]
+			local crate = holder:FindFirstChild("Crate")
+			local info = crate and crate:FindFirstChild("Info")
+			local prompt = crate and crate:FindFirstChild("UpgradePrompt") :: ProximityPrompt?
+			if u and info and prompt then
+				local lvl = snap.upgrades[u.id] or 0
+				;(info:FindFirstChild("Stats") :: TextLabel).Text = "Lv " .. lvl .. "/" .. u.maxLevel .. "  •  " .. u.description
+				local status = info:FindFirstChild("Status") :: TextLabel
+				if lvl >= u.maxLevel then
+					status.Text, status.TextColor3 = "MAXED ✔", GREEN
+					prompt.Enabled = false
+				else
+					local cost = Upgrades.Cost(u, lvl)
+					local afford = snap.cash >= cost
+					status.Text = Format.Cash(cost) .. (if afford then "  ⭐" else "")
+					status.TextColor3 = if afford then GOLD else Color3.new(1, 1, 1)
+					prompt.ActionText, prompt.Enabled = "Upgrade " .. Format.Cash(cost), true
+				end
+			end
+		end
+	end
+end
 
 local function updateGates(snap)
 	local gates = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Gates")
@@ -43,6 +123,20 @@ end
 function WorldClient.Start()
 	State.Changed:Connect(updateGates)
 	if State.Snapshot then updateGates(State.Snapshot) end
+	State.Changed:Connect(updatePlaza)
+	task.spawn(function()
+		while true do
+			updatePlaza(State.Snapshot)
+			task.wait(2)
+		end
+	end)
+
+	-- Talking to Farmer Fern opens the market panel.
+	ProximityPromptService.PromptTriggered:Connect(function(prompt)
+		if prompt.Name == "FarmerPrompt" then
+			Panels.Open("Market")
+		end
+	end)
 
 	local gates = workspace:WaitForChild("World"):WaitForChild("Gates")
 	for _, gate in gates:GetChildren() do
@@ -72,9 +166,37 @@ function WorldClient.Start()
 			table.insert(cubes, { part = d, base = d.CFrame, phase = math.random() * 6 })
 		end
 	end
+	-- Dealership turntables: display mowers slowly spin on their podiums.
+	local turntables: { { model: Model, base: CFrame, pivot: Vector3 } } = {}
+	local function collectTurntables()
+		local displays = plazaPart("Dealership", "Displays")
+		if not displays then return end
+		for _, holder in displays:GetChildren() do
+			local m = holder:FindFirstChild("MowerDisplay")
+			-- Only once the whole model has streamed in (PrimaryPart present), or the pivot is wrong.
+			if m and m:IsA("Model") and m.PrimaryPart and not m:GetAttribute("Collected") and m:GetAttribute("Pivot") then
+				m:SetAttribute("Collected", true)
+				table.insert(turntables, { model = m, base = m:GetPivot(), pivot = m:GetAttribute("Pivot") })
+			end
+		end
+	end
+	task.spawn(function()
+		for _ = 1, 30 do
+			collectTurntables()
+			task.wait(2)
+		end
+	end)
+
 	local t = 0
 	RunService.RenderStepped:Connect(function(dt)
 		t += dt
+		local cam = workspace.CurrentCamera
+		for i, tt in turntables do
+			if tt.model.Parent and tt.model.PrimaryPart and cam and (cam.CFrame.Position - tt.pivot).Magnitude < 140 then
+				local spin = CFrame.new(tt.pivot) * CFrame.Angles(0, t * 0.5 + i, 0) * CFrame.new(-tt.pivot)
+				tt.model:PivotTo(spin * tt.base)
+			end
+		end
 		for _, s in spinners do
 			s.part.CFrame = s.pivot * CFrame.Angles(t * 0.8, 0, 0) * s.offset
 		end

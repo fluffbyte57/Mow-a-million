@@ -51,7 +51,37 @@ function Shop.Teleport(player: Player, areaId: number)
 	end
 end
 
+-- Physical shops: purchases only work near the building that sells them.
+local SHOP_RANGE = 45
+local function shopAnchor(which: string): BasePart?
+	local plaza = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Plaza")
+	local building = plaza and plaza:FindFirstChild(which)
+	return building and building:FindFirstChild("Anchor") :: BasePart?
+end
+
+function Shop.Near(player: Player, which: string): boolean
+	local anchor = shopAnchor(which)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not anchor then return true end -- no building in this place: don't block purchases
+	return root ~= nil and (root.Position - anchor.Position).Magnitude <= SHOP_RANGE
+end
+
+local SHOP_SPOTS = {
+	Market = { offset = Vector3.new(14, 2, 0) },
+	Dealership = { offset = Vector3.new(-26, 2, 0) },
+}
+
 local handlers = {}
+
+function handlers.GoTo(player, data, which)
+	local spot = typeof(which) == "string" and SHOP_SPOTS[which]
+	local anchor = spot and shopAnchor(which)
+	local char = player.Character
+	if not anchor or not char then return false, "Can't go there right now" end
+	local pos = anchor.Position + spot.offset
+	char:PivotTo(CFrame.lookAt(pos, Vector3.new(anchor.Position.X, pos.Y, anchor.Position.Z)))
+	return true, ""
+end
 
 function handlers.BuyMower(player, data, id)
 	if typeof(id) ~= "number" then return false, "Invalid" end
@@ -60,6 +90,7 @@ function handlers.BuyMower(player, data, id)
 	if id <= data.highestMower then return false, "Already owned" end
 	if id ~= data.highestMower + 1 then return false, "Buy the previous mower first" end
 	if data.rebirths < cfg.rebirths then return false, "Requires " .. cfg.rebirths .. " rebirth(s)" end
+	if not Shop.Near(player, "Dealership") then return false, "Visit the Mower Dealership to buy mowers" end
 	if not G.Economy.Spend(player, cfg.price) then return false, "Not enough cash" end
 	data.highestMower = id
 	data.equippedMower = id
@@ -83,6 +114,7 @@ function handlers.BuyUpgrade(player, data, id)
 	local level = data.upgrades[id] or 0
 	if level >= u.maxLevel then return false, "Maxed out!" end
 	local cost = Upgrades.Cost(u, level)
+	if not Shop.Near(player, "Market") then return false, "Visit the Farmer's Market to upgrade" end
 	if not G.Economy.Spend(player, cost) then return false, "Not enough cash" end
 	data.upgrades[id] = level + 1
 	G.Retention.Progress(player, "upgrades", 1)

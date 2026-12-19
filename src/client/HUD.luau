@@ -67,11 +67,12 @@ local menu = K.new("Frame", {
 	Name = "Menu", BackgroundTransparency = 1,
 	AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 10),
 	Size = UDim2.fromOffset(84, 560), Parent = gui,
-}, { K.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }) })
+}, { K.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }) })
 
 local badges = {}
 local menuDefs = {
-	{ id = "Shop", icon = "🛒", label = "Shop", color = C.Orange },
+	{ id = "Mowers", icon = "🚜", label = "Mowers", color = C.Orange, goto = "Dealership" },
+	{ id = "Market", icon = "🧑‍🌾", label = "Market", color = C.Green, goto = "Market" },
 	{ id = "Areas", icon = "🗺️", label = "Areas", color = C.Blue },
 	{ id = "Quests", icon = "📜", label = "Quests", color = C.Purple },
 	{ id = "Daily", icon = "🎁", label = "Daily", color = C.Pink },
@@ -80,11 +81,16 @@ local menuDefs = {
 	{ id = "Store", icon = "💎", label = "Store", color = C.Gold },
 }
 for i, def in menuDefs do
-	local b = K.button({ Name = def.id, Size = UDim2.fromOffset(72, 66), Color = def.color, Text = "", LayoutOrder = i, Parent = menu }, function()
-		Panels.Toggle(def.id)
+	local b = K.button({ Name = def.id, Size = UDim2.fromOffset(72, 60), Color = def.color, Text = "", LayoutOrder = i, Parent = menu }, function()
+		if def.goto then
+			Panels.Close()
+			State.Request("GoTo", def.goto)
+		else
+			Panels.Toggle(def.id)
+		end
 	end)
-	K.label({ Text = def.icon, TextSize = 30, Size = UDim2.new(1, 0, 0, 40), TextXAlignment = Enum.TextXAlignment.Center, Parent = b })
-	K.label({ Text = def.label, TextSize = 15, TextColor3 = C.White, TextStrokeTransparency = 0.4, Position = UDim2.fromOffset(0, 40), Size = UDim2.new(1, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Center, Parent = b })
+	K.label({ Text = def.icon, TextSize = 28, Size = UDim2.new(1, 0, 0, 36), TextXAlignment = Enum.TextXAlignment.Center, Parent = b })
+	K.label({ Text = def.label, TextSize = 15, TextColor3 = C.White, TextStrokeTransparency = 0.4, Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Center, Parent = b })
 	local badge = K.new("Frame", {
 		Name = "Badge", Size = UDim2.fromOffset(22, 22), Position = UDim2.new(1, -14, 0, -8),
 		BackgroundColor3 = C.Red, Visible = false, ZIndex = 3, Parent = b,
@@ -114,21 +120,21 @@ local function computeGoal(s)
 	local options = {}
 	local nextMower = Mowers[s.highestMower + 1]
 	if nextMower and s.rebirths >= nextMower.rebirths then
-		table.insert(options, { title = "🚜 " .. nextMower.name, cost = nextMower.price, buy = function() State.Request("BuyMower", nextMower.id) end, panel = "Shop" })
+		table.insert(options, { title = "🚜 " .. nextMower.name, cost = nextMower.price, buy = function() State.Request("GoTo", "Dealership") end, go = "Dealership", readyText = "READY! TAP TO GO TO THE DEALERSHIP" })
 	end
 	local nextArea = Areas[s.unlockedArea + 1]
 	if nextArea and s.rebirths >= nextArea.rebirths then
-		table.insert(options, { title = "🗺️ " .. nextArea.name, cost = nextArea.price, buy = function() State.Request("UnlockArea", nextArea.id) end, panel = "Areas" })
+		table.insert(options, { title = "🗺️ " .. nextArea.name, cost = nextArea.price, buy = function() State.Request("UnlockArea", nextArea.id) end, panel = "Areas", readyText = "READY! TAP TO UNLOCK IT" })
 	end
 	-- Very first goal: a cheap upgrade for an instant win.
 	if s.lifetimeCash < 120 and s.upgrades.width == 0 then
 		local u = Upgrades.ById.width
-		return { title = u.icon .. " " .. u.name, cost = Upgrades.Cost(u, 0), buy = function() State.Request("BuyUpgrade", "width") end, panel = "Shop" }
+		return { title = u.icon .. " " .. u.name .. " at the Market", cost = Upgrades.Cost(u, 0), buy = function() State.Request("GoTo", "Market") end, go = "Market", readyText = "READY! TAP TO GO TO THE MARKET" }
 	end
 	table.sort(options, function(a, b) return a.cost < b.cost end)
 	if options[1] then return options[1] end
 	local cost = Progression.RebirthCost(s.rebirths)
-	return { title = "🔄 Rebirth " .. (s.rebirths + 1), cost = cost, buy = function() Panels.Open("Rebirth") end, panel = "Rebirth" }
+	return { title = "🔄 Rebirth " .. (s.rebirths + 1), cost = cost, buy = function() Panels.Open("Rebirth") end, panel = "Rebirth", readyText = "READY! TAP TO REBIRTH" }
 end
 
 --------------------------------------------------------------------- status chips (right side)
@@ -279,8 +285,13 @@ local function refreshBadges(s)
 	badges.Quests.Visible = questReady
 	badges.Daily.Visible = r.daily.canClaim
 	local nm = Mowers[s.highestMower + 1]
-	local shopReady = nm ~= nil and s.cash >= nm.price and s.rebirths >= nm.rebirths
-	badges.Shop.Visible = shopReady
+	badges.Mowers.Visible = nm ~= nil and s.cash >= nm.price and s.rebirths >= nm.rebirths
+	local upgradeReady = false
+	for _, u in Upgrades.List do
+		local lvl = s.upgrades[u.id] or 0
+		if lvl < u.maxLevel and s.cash >= Upgrades.Cost(u, lvl) then upgradeReady = true end
+	end
+	badges.Market.Visible = upgradeReady
 	local na = Areas[s.unlockedArea + 1]
 	badges.Areas.Visible = na ~= nil and s.cash >= na.price
 	badges.Rebirth.Visible = s.cash >= Progression.RebirthCost(s.rebirths)
@@ -304,13 +315,19 @@ local function refresh()
 	local f = if g.cost > 0 then s.cash / g.cost else 1
 	setGoalBar(f)
 	if f >= 1 then
-		goalAmount.Text = "READY! TAP TO GET IT"
+		goalAmount.Text = g.readyText or "READY! TAP TO GET IT"
 		goalFill.BackgroundColor3 = C.Gold
 		goalAction = g.buy
 	else
 		goalAmount.Text = Format.Cash(s.cash) .. " / " .. Format.Cash(g.cost)
 		goalFill.BackgroundColor3 = C.Green
-		goalAction = function() Panels.Open(g.panel) end
+		goalAction = function()
+			if g.go then
+				State.Request("GoTo", g.go)
+			else
+				Panels.Open(g.panel)
+			end
+		end
 	end
 	goalPulse = if f >= 1 then 1 else 0
 
@@ -390,7 +407,7 @@ function HUD.Start()
 		end
 	end)
 
-	State.Remotes.Effect.OnClientEvent:Connect(function(kind, arg)
+	State.Remotes.Effect.OnClientEvent:Connect(function(kind, arg, arg2)
 		if kind == "LevelUp" then
 			HUD.Celebrate("NEW MOWER!", tostring(arg), true)
 		elseif kind == "AreaUnlocked" then
@@ -402,6 +419,8 @@ function HUD.Start()
 		elseif kind == "Reward" then
 			showToast("🎁 " .. tostring(arg), C.Purple)
 			Sound.Play("LevelUp", 0.35, 1.2)
+		elseif kind == "Toast" then
+			showToast(tostring(arg), if arg2 then C.Green else C.Red)
 		elseif kind == "Purchase" then
 			HUD.Celebrate("THANK YOU!", tostring(arg))
 		end

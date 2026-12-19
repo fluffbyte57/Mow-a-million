@@ -22,6 +22,12 @@ rojo build -o MowAMillion.rbxl   # build a place file from the repo
 
 Editing in Studio instead? Keep the Rojo plugin connected (two-way sync is off by default), or copy changes back into `src/`.
 
+## Spawn plaza
+
+- **Mower Dealership** (east): every mower on a spinning podium; walk up and use the prompt to buy or equip. Built at runtime by `PlazaService` from `Config/Mowers` into the `Spot1..12` parts.
+- **Farmer's Market** (west): Farmer Fern opens the upgrade panel; the three crates are upgrade prompts. Mower and upgrade purchases only work within 45 studs of each shop.
+- **Leaderboards** (south): this-server board (richest players) and a global board (most grass mowed) with avatar statues of the top 3. Global scores are in OrderedDataStore `MowAMillion_Grass`, keyed by UserId, so you can also register it as Roblox's built-in Global leaderboard in Creator Hub.
+
 ## Before publishing
 
 1. **Monetization IDs** – live. Published as universe `10790992652`; the 5 game passes and 6 developer products in `src/shared/Config/Monetization.luau` are real. Add icons for them in Creator Hub. A new item can use `id = 0` until it exists.

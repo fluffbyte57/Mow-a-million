@@ -73,72 +73,26 @@ local function canAfford(s, cost: number) return s.cash >= cost end
 --------------------------------------------------------------------- panel builders
 local builders = {}
 
-builders.Shop = { title = "🛒 Shop", color = C.Orange, build = function()
-	local function rebuild() Panels.Open("Shop", true) end
-	tabs("Shop", { "Mowers", "Upgrades" }, rebuild)
-	local s0 = State.Snapshot
-	if currentTab.Shop == "Mowers" then
-		local rows = {}
-		for i, m in Mowers do
-			local icon = if m.style == "push" then "🌱" elseif m.style == "riding" then "🚜" else "🚀"
-			local r = row(i, icon, m.color, function()
-				local s = State.Snapshot
-				if i <= s.highestMower then
-					State.Request("EquipMower", i)
-				else
-					State.Request("BuyMower", i)
-				end
-			end)
-			r.title.Text = m.name
-			local multText = if m.mult < 10 then (string.format("%.1f", m.mult):gsub("%.0$", "")) else Format.Number(m.mult)
-			r.sub.Text = string.format("📏 %.1f width  ⚡ %d speed  💰 x%s cash", m.radius, m.speed, multText)
-			rows[i] = r
-		end
-		-- scroll to the next purchasable mower
-		task.defer(function()
-			local target = math.max(0, (s0.highestMower - 2)) * 82
-			content.CanvasPosition = Vector2.new(0, target)
+builders.Market = { title = "🧑‍🌾 Farmer's Market", color = C.Green, build = function()
+	local rows = {}
+	for i, u in Upgrades.List do
+		local r = row(i, u.icon, C.Gold, function()
+			State.Request("BuyUpgrade", u.id)
 		end)
-		return function(s)
-			for i, r in rows do
-				local m = Mowers[i]
-				if i == s.equippedMower then
-					setBtn(r.button, "EQUIPPED", C.Gray)
-				elseif i <= s.highestMower then
-					setBtn(r.button, "EQUIP", C.Blue)
-				elseif i == s.highestMower + 1 then
-					if s.rebirths < m.rebirths then
-						setBtn(r.button, "🔒 Rebirth " .. m.rebirths, C.Gray)
-					else
-						setBtn(r.button, Format.Cash(m.price), if canAfford(s, m.price) then C.Green else C.Gray)
-					end
-				else
-					setBtn(r.button, "🔒 " .. Format.Cash(m.price), C.Gray)
-				end
-				r.frame.BackgroundColor3 = if i == s.equippedMower then Color3.fromRGB(225, 245, 225) else C.Row
-			end
-		end
-	else
-		local rows = {}
+		rows[i] = r
+	end
+	K.label({ Text = "Upgrades reset on rebirth. Mower upgrades stack with every mower!", TextSize = 15, TextColor3 = Color3.fromRGB(110, 116, 140), Size = UDim2.new(1, 0, 0, 24), LayoutOrder = 99, Parent = content })
+	return function(s)
 		for i, u in Upgrades.List do
-			local r = row(i, u.icon, C.Gold, function()
-				State.Request("BuyUpgrade", u.id)
-			end)
-			rows[i] = r
-		end
-		K.label({ Text = "Upgrades reset on rebirth. Mower upgrades stack with every mower!", TextSize = 15, TextColor3 = Color3.fromRGB(110, 116, 140), Size = UDim2.new(1, 0, 0, 24), LayoutOrder = 99, Parent = content })
-		return function(s)
-			for i, u in Upgrades.List do
-				local r = rows[i]
-				local lvl = s.upgrades[u.id] or 0
-				r.title.Text = u.name .. "  Lv " .. lvl .. "/" .. u.maxLevel
-				r.sub.Text = u.description
-				if lvl >= u.maxLevel then
-					setBtn(r.button, "MAX", C.Gray)
-				else
-					local cost = Upgrades.Cost(u, lvl)
-					setBtn(r.button, Format.Cash(cost), if canAfford(s, cost) then C.Green else C.Gray)
-				end
+			local r = rows[i]
+			local lvl = s.upgrades[u.id] or 0
+			r.title.Text = u.name .. "  Lv " .. lvl .. "/" .. u.maxLevel
+			r.sub.Text = u.description
+			if lvl >= u.maxLevel then
+				setBtn(r.button, "MAX", C.Gray)
+			else
+				local cost = Upgrades.Cost(u, lvl)
+				setBtn(r.button, Format.Cash(cost), if canAfford(s, cost) then C.Green else C.Gray)
 			end
 		end
 	end
@@ -510,6 +464,15 @@ function Panels.Init(gui: ScreenGui)
 			task.wait(1)
 			if currentUpdate and State.Snapshot and (current == "Quests" or current == "Daily") then
 				currentUpdate(State.Snapshot)
+			end
+			-- The market panel belongs to the market stall: close it when you walk away.
+			if current == "Market" then
+				local anchor = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Plaza")
+					and workspace.World.Plaza:FindFirstChild("Market") and workspace.World.Plaza.Market:FindFirstChild("Anchor")
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if anchor and root and (root.Position - anchor.Position).Magnitude > 35 then
+					Panels.Close()
+				end
 			end
 		end
 	end)

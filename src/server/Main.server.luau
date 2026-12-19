@@ -34,8 +34,10 @@ local G = {
 	Retention = require(Services.RetentionService),
 	Monetization = require(Services.MonetizationService),
 	Analytics = require(Services.AnalyticsService),
+	Plaza = require(Services.PlazaService),
+	Leaderboard = require(Services.LeaderboardService),
 }
-local order = { "Analytics", "Data", "Monetization", "Economy", "Retention", "Mower", "Grass", "Shop" }
+local order = { "Analytics", "Data", "Monetization", "Economy", "Retention", "Mower", "Grass", "Shop", "Plaza", "Leaderboard" }
 for _, name in order do
 	G[name].Init(G)
 end
