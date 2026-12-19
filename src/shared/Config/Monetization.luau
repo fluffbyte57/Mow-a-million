@@ -23,7 +23,7 @@ M.Passes = {
 	VIP = { id = 2132752223, robux = 249, name = "VIP", icon = "👑", description = "VIP name tag, VIP Diamond paint and +20% cash." },
 	DoubleCash = { id = 2130796281, robux = 399, name = "2x Cash", icon = "💵", description = "Double all cash from mowing, forever." },
 	DoubleCutting = { id = 2128972556, robux = 299, name = "2x Cutting Power", icon = "✂️", description = "+35% cutting width and every cut counts as 2 grass." },
-	AutoMow = { id = 2130754429, robux = 199, name = "Auto-Mow", icon = "🤖", description = "Toggle auto-mow: your character mows the field for you." },
+	AutoMow = { id = 2130754429, robux = 49, name = "Auto-Mow", icon = "🤖", description = "Pay once, keep forever: your character mows the field and sells the grass for you." },
 	SkinPack = { id = 2128898358, robux = 149, name = "Exclusive Skins", icon = "🎨", description = "Unlocks the Lava Rush and Galaxy mower paints." },
 }
 

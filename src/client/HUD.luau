@@ -16,6 +16,8 @@ local Mowers = require(Root.Config.Mowers)
 local Areas = require(Root.Config.Areas)
 local Upgrades = require(Root.Config.Upgrades)
 local Progression = require(Root.Config.Progression)
+local Monetization = require(Root.Config.Monetization)
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local C = K.Colors
 local player = Players.LocalPlayer
@@ -171,7 +173,13 @@ local autoBtn = K.button({
 	Name = "AutoMow", Size = UDim2.fromOffset(150, 48), AnchorPoint = Vector2.new(1, 0.5),
 	Position = UDim2.new(1, -12, 0.55, 0), Color = C.Gray, Text = "🤖 Auto: OFF", TextSize = 20, Parent = gui,
 }, function()
-	AutoMow.Toggle()
+	local s = State.Snapshot
+	if s and s.passes.AutoMow then
+		AutoMow.Toggle()
+	else
+		-- One-time game pass purchase (Roblox shows its own confirmation).
+		MarketplaceService:PromptGamePassPurchase(player, Monetization.Passes.AutoMow.id)
+	end
 end)
 autoBtn.Visible = false
 
@@ -365,9 +373,16 @@ local function refresh()
 		end
 	end
 
-	autoBtn.Visible = s.passes.AutoMow == true
-	autoBtn.Text = AutoMow.Enabled and "🤖 Auto: ON" or "🤖 Auto: OFF"
-	K.setButtonColor(autoBtn, AutoMow.Enabled and C.Green or C.Gray)
+	autoBtn.Visible = true
+	if s.passes.AutoMow then
+		autoBtn.Size = UDim2.fromOffset(150, 48)
+		autoBtn.Text = AutoMow.Enabled and "🤖 Auto: ON" or "🤖 Auto: OFF"
+		K.setButtonColor(autoBtn, AutoMow.Enabled and C.Green or C.Gray)
+	else
+		autoBtn.Size = UDim2.fromOffset(170, 56)
+		autoBtn.Text = "🤖 Auto-Mow\nonly R$" .. Monetization.Passes.AutoMow.robux
+		K.setButtonColor(autoBtn, C.Gold)
+	end
 
 	local newbie = s.grass < 30
 	hint.Visible = newbie or bagFull
