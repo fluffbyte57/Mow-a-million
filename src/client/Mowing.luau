@@ -23,20 +23,22 @@ local Mowing = {}
 Mowing.CellsCutThisSession = 0
 Mowing.CurrentArea = nil :: number?
 
-type AreaState = { parts: { Part }, cutAt: { [number]: number }, queue: { { idx: number, t: number } }, qHead: number, built: boolean }
+type AreaState = { parts: { Part }, tufts: { MeshPart }, tuftFolder: Folder, cutAt: { [number]: number }, queue: { { idx: number, t: number } }, qHead: number, built: boolean }
 local areaStates: { [number]: AreaState } = {}
 
 local folder = Instance.new("Folder")
 folder.Name = "LocalGrass"
 folder.Parent = workspace
 
+-- Each cell = a short lawn base part + one grass-tuft mesh on top.
+-- Cutting hides the tuft and turns the base into a mowed stripe.
+local TUFT = State.Root:WaitForChild("Assets"):WaitForChild("GrassTuft") :: MeshPart
+local BASE_HEIGHT = 0.45
+local TUFT_SPREAD = 1.45 -- tuft width relative to the cell, so neighbours overlap
+local TUFT_CULL_DISTANCE = 140 -- tufts of areas farther than this from the camera are hidden
+
 local regrowInfo = TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local cutInfo = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local FLOWER_CHANCE = 0.035
-local FLOWER_COLORS = {
-	Color3.fromRGB(255, 95, 130), Color3.fromRGB(255, 225, 70), Color3.fromRGB(255, 255, 255),
-	Color3.fromRGB(185, 130, 255), Color3.fromRGB(255, 160, 70), Color3.fromRGB(110, 190, 255),
-}
 
 -- Stable per-cell pseudo random in [0, 1).
 local function hash(areaId: number, idx: number, salt: number?): number
@@ -47,14 +49,14 @@ end
 -- Lawn stripes follow the direction you mow, like a real striped lawn.
 local currentShade = 0
 
-local function uncutMaterial(areaId: number): Enum.Material
-	return if areaId == 5 then Enum.Material.Glass else Enum.Material.Grass
+local function baseMaterial(areaId: number): Enum.Material
+	return if areaId == 5 then Enum.Material.Glass else Enum.Material.SmoothPlastic
 end
 
 local function grassHeight(areaId: number, idx: number): number
 	local a = Areas[areaId]
 	local x, z = Grid.CellCenter(areaId, idx)
-	return a.grassHeight * (0.85 + 0.3 * (math.noise(x * 0.31, z * 0.27, areaId) + 0.5))
+	return a.grassHeight * 1.3 * (0.8 + 0.4 * (math.noise(x * 0.31, z * 0.27, areaId) + 0.5))
 end
 
 local function uncutColor(areaId: number, idx: number): Color3
@@ -63,8 +65,12 @@ local function uncutColor(areaId: number, idx: number): Color3
 	local n = math.clamp(math.noise(x * 0.045, z * 0.045, areaId * 3.1) + 0.5, 0, 1)
 	local base = a.grassA:Lerp(a.grassB, n)
 	-- small per-cell jitter so neighbouring tufts read as separate clumps
-	local j = (hash(areaId, idx) - 0.5) * 0.14
+	local j = (hash(areaId, idx) - 0.5) * 0.16
 	return if j > 0 then base:Lerp(Color3.new(1, 1, 0.85), j) else base:Lerp(Color3.new(0, 0.08, 0), -j)
+end
+
+local function baseColor(areaId: number, idx: number): Color3
+	return uncutColor(areaId, idx):Lerp(Color3.new(0, 0.05, 0), 0.3)
 end
 
 local function cutColor(areaId: number, idx: number, shade: number): Color3
@@ -74,67 +80,73 @@ local function cutColor(areaId: number, idx: number, shade: number): Color3
 	return if j > 0 then base:Lerp(Color3.new(1, 1, 1), j) else base:Lerp(Color3.new(0, 0, 0), -j)
 end
 
-local function flowerOffset(areaId: number, idx: number, h: number): CFrame
-	local x, z = Grid.CellCenter(areaId, idx)
-	local g = Grid.Info(areaId)
-	local ox = (hash(areaId, idx, 5) - 0.5) * g.cell * 0.5
-	local oz = (hash(areaId, idx, 6) - 0.5) * g.cell * 0.5
-	return CFrame.new(x + ox, GROUND_TOP + h + 0.2, z + oz)
-end
-
-local function uncutCFrame(areaId: number, idx: number, h: number): CFrame
+local function baseCFrame(areaId: number, idx: number, h: number): CFrame
 	local x, z = Grid.CellCenter(areaId, idx)
 	return CFrame.new(x, GROUND_TOP + h / 2, z)
+end
+
+local function tuftSize(areaId: number, idx: number): Vector3
+	local g = Grid.Info(areaId)
+	local w = g.cell * TUFT_SPREAD * (0.9 + 0.2 * hash(areaId, idx, 4))
+	return Vector3.new(w, grassHeight(areaId, idx), w)
+end
+
+local function tuftCFrame(areaId: number, idx: number, size: Vector3): CFrame
+	local x, z = Grid.CellCenter(areaId, idx)
+	local g = Grid.Info(areaId)
+	local ox = (hash(areaId, idx, 5) - 0.5) * g.cell * 0.3
+	local oz = (hash(areaId, idx, 6) - 0.5) * g.cell * 0.3
+	return CFrame.new(x + ox, GROUND_TOP + BASE_HEIGHT * 0.5 + size.Y / 2, z + oz) * CFrame.Angles(0, hash(areaId, idx, 7) * math.pi * 2, 0)
 end
 
 local function buildArea(areaId: number)
 	local st = areaStates[areaId]
 	if st and st.built then return end
-	st = { parts = {}, flowers = {}, cutAt = {}, queue = {}, qHead = 1, built = false }
+	local tuftFolder = Instance.new("Folder")
+	tuftFolder.Name = "Tufts" .. areaId
+	st = { parts = {}, tufts = {}, tuftFolder = tuftFolder, cutAt = {}, queue = {}, qHead = 1, built = false }
 	areaStates[areaId] = st
 	local g = Grid.Info(areaId)
 	local sub = Instance.new("Folder")
 	sub.Name = "Area" .. areaId
 	local chunk = Instance.new("Folder")
+	local tuftChunk = Instance.new("Folder")
+	local function flush()
+		for _, c in chunk:GetChildren() do c.Parent = sub end
+		for _, c in tuftChunk:GetChildren() do c.Parent = tuftFolder end
+		if not sub.Parent then sub.Parent = folder end
+		if not tuftFolder.Parent then tuftFolder.Parent = folder end
+	end
 	for idx = 0, g.count - 1 do
-		local h = grassHeight(areaId, idx)
 		local p = Instance.new("Part")
 		p.Anchored = true
 		p.CanCollide = false
 		p.CanQuery = false
 		p.CanTouch = false
 		p.CastShadow = false
-		p.Material = uncutMaterial(areaId)
+		p.Material = baseMaterial(areaId)
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
-		p.Size = Vector3.new(g.cell, h, g.cell)
-		p.CFrame = uncutCFrame(areaId, idx, h)
-		p.Color = uncutColor(areaId, idx)
+		p.Size = Vector3.new(g.cell, BASE_HEIGHT, g.cell)
+		p.CFrame = baseCFrame(areaId, idx, BASE_HEIGHT)
+		p.Color = baseColor(areaId, idx)
 		p.Parent = chunk
 		st.parts[idx] = p
-		if hash(areaId, idx, 9) < FLOWER_CHANCE then
-			local f = Instance.new("Part")
-			f.Shape = Enum.PartType.Ball
-			f.Anchored = true
-			f.CanCollide = false
-			f.CanQuery = false
-			f.CanTouch = false
-			f.CastShadow = false
-			f.Material = if areaId == 5 then Enum.Material.Neon else Enum.Material.SmoothPlastic
-			f.Size = Vector3.new(0.8, 0.8, 0.8)
-			f.Color = FLOWER_COLORS[1 + math.floor(hash(areaId, idx, 3) * #FLOWER_COLORS)]
-			f.CFrame = flowerOffset(areaId, idx, h)
-			f.Parent = chunk
-			st.flowers[idx] = f
-		end
-		if idx % 250 == 249 then
-			for _, c in chunk:GetChildren() do c.Parent = sub end
-			if not sub.Parent then sub.Parent = folder end
+
+		local t = TUFT:Clone()
+		local size = tuftSize(areaId, idx)
+		t.Size = size
+		t.CFrame = tuftCFrame(areaId, idx, size)
+		t.Color = uncutColor(areaId, idx)
+		t.Parent = tuftChunk
+		st.tufts[idx] = t
+
+		if idx % 200 == 199 then
+			flush()
 			task.wait()
 		end
 	end
-	for _, c in chunk:GetChildren() do c.Parent = sub end
-	sub.Parent = folder
+	flush()
 	st.built = true
 end
 
@@ -157,9 +169,14 @@ local function cutCell(areaId: number, idx: number)
 	p.Material = Enum.Material.SmoothPlastic
 	p.Color = cutColor(areaId, idx, currentShade)
 	TweenService:Create(p, cutInfo, { Size = Vector3.new(g.cell, CUT_HEIGHT, g.cell), CFrame = CFrame.new(x, GROUND_TOP + CUT_HEIGHT / 2, z) }):Play()
-	local flower = st.flowers[idx]
-	if flower then
-		flower.Transparency = 1
+	local t = st.tufts[idx]
+	if t then
+		local size = t.Size
+		TweenService:Create(t, cutInfo, {
+			Size = Vector3.new(size.X, 0.1, size.Z),
+			CFrame = t.CFrame - Vector3.new(0, size.Y / 2, 0),
+			Transparency = 1,
+		}):Play()
 	end
 	table.insert(st.queue, { idx = idx, t = now + Areas[areaId].regen + 0.3 })
 	local list = pending[areaId]
@@ -178,18 +195,40 @@ local function regrow(areaId: number, idx: number)
 	local p = st.parts[idx]
 	st.cutAt[idx] = nil
 	if not p then return end
-	local g = Grid.Info(areaId)
-	local h = grassHeight(areaId, idx)
-	p.Color = uncutColor(areaId, idx)
-	p.Material = uncutMaterial(areaId)
-	TweenService:Create(p, regrowInfo, { Size = Vector3.new(g.cell, h, g.cell), CFrame = uncutCFrame(areaId, idx, h) }):Play()
-	local flower = st.flowers[idx]
-	if flower then
-		task.delay(0.35, function()
-			if not st.cutAt[idx] then flower.Transparency = 0 end
-		end)
+	p.Color = baseColor(areaId, idx)
+	p.Material = baseMaterial(areaId)
+	TweenService:Create(p, regrowInfo, { Size = Vector3.new(p.Size.X, BASE_HEIGHT, p.Size.Z), CFrame = baseCFrame(areaId, idx, BASE_HEIGHT) }):Play()
+	local t = st.tufts[idx]
+	if t then
+		local size = tuftSize(areaId, idx)
+		local target = tuftCFrame(areaId, idx, size)
+		t.Transparency = 0
+		t.Size = Vector3.new(size.X * 0.6, 0.2, size.Z * 0.6)
+		t.CFrame = target - Vector3.new(0, size.Y / 2, 0)
+		TweenService:Create(t, regrowInfo, { Size = size, CFrame = target }):Play()
 	end
 end
+
+-- Hide the tufts of faraway areas (the flat lawn base stays) to keep frame rates high.
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		local cam = workspace.CurrentCamera
+		if cam then
+			local p = cam.CFrame.Position
+			for areaId, st in areaStates do
+				local g = Grid.Info(areaId)
+				local dx = math.max(g.minX - p.X, 0, p.X - (g.minX + g.cols * g.cell))
+				local dz = math.max(g.minZ - p.Z, 0, p.Z - (g.minZ + g.rows * g.cell))
+				local near = math.sqrt(dx * dx + dz * dz) < TUFT_CULL_DISTANCE
+				local want = if near then folder else nil
+				if st.tuftFolder.Parent ~= want and (st.built or near) then
+					st.tuftFolder.Parent = want
+				end
+			end
+		end
+	end
+end)
 
 -- Visuals that follow the mower
 local ring = Instance.new("Part")
@@ -343,7 +382,7 @@ function Mowing.Start()
 		-- radius ring + engine
 		ring.Transparency = 0.8
 		ring.Size = Vector3.new(0.05, radius * 2, radius * 2)
-		ring.CFrame = CFrame.new(pos.X, GROUND_TOP + 0.05, pos.Z) * CFrame.Angles(0, 0, math.rad(90))
+		ring.CFrame = CFrame.new(pos.X, GROUND_TOP + CUT_HEIGHT + 0.03, pos.Z) * CFrame.Angles(0, 0, math.rad(90))
 		if engine then
 			local char = player.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?

@@ -371,7 +371,9 @@ local function refresh()
 
 	local newbie = s.grass < 30
 	hint.Visible = newbie or bagFull
-	hintLabel.Text = if bagFull then "🎒 Bag full! Walk onto a 💰 SELL pad" else "👉 Walk over the tall grass to mow it!"
+	local bagTip = if (s.upgrades.bag or 0) < 3 then " (bigger bags at the Market)" else ""
+	hintLabel.Text = if bagFull then ("🎒 Bag full! Walk onto a 💰 SELL pad" .. bagTip) else "👉 Walk over the tall grass to mow it!"
+	hint.Size = if bagFull and bagTip ~= "" then UDim2.fromOffset(600, 52) else UDim2.fromOffset(420, 52)
 	hint.BackgroundColor3 = if bagFull then C.Red else C.Ink
 	if newbie then
 		ensureWorldHint()
@@ -442,9 +444,8 @@ function HUD.Start()
 			Sound.Play("Coin", 0.6, 1.1)
 			confetti(12)
 		elseif kind == "BagFull" then
-			local s = State.Snapshot
-			local tip = if s and (s.upgrades.bag or 0) < 3 then " Bigger bags at the Market!" else ""
-			showToast("🎒 Bag full! Sell it at a 💰 pad." .. tip, C.Red)
+			-- No toast: toasts outlive the moment (they stayed up after selling).
+			-- The bag meter and the red hint banner show the live state instead.
 		elseif kind == "Toast" then
 			showToast(tostring(arg), if arg2 then C.Green else C.Red)
 		elseif kind == "Purchase" then
