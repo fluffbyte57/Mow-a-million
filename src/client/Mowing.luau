@@ -31,7 +31,25 @@ folder.Name = "LocalGrass"
 folder.Parent = workspace
 
 local regrowInfo = TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-local rng = Random.new()
+local cutInfo = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local FLOWER_CHANCE = 0.035
+local FLOWER_COLORS = {
+	Color3.fromRGB(255, 95, 130), Color3.fromRGB(255, 225, 70), Color3.fromRGB(255, 255, 255),
+	Color3.fromRGB(185, 130, 255), Color3.fromRGB(255, 160, 70), Color3.fromRGB(110, 190, 255),
+}
+
+-- Stable per-cell pseudo random in [0, 1).
+local function hash(areaId: number, idx: number, salt: number?): number
+	local v = math.sin(idx * 12.9898 + areaId * 78.233 + (salt or 0) * 37.719) * 43758.5453
+	return v - math.floor(v)
+end
+
+-- Lawn stripes follow the direction you mow, like a real striped lawn.
+local currentShade = 0
+
+local function uncutMaterial(areaId: number): Enum.Material
+	return if areaId == 5 then Enum.Material.Glass else Enum.Material.Grass
+end
 
 local function grassHeight(areaId: number, idx: number): number
 	local a = Areas[areaId]
@@ -43,14 +61,25 @@ local function uncutColor(areaId: number, idx: number): Color3
 	local a = Areas[areaId]
 	local x, z = Grid.CellCenter(areaId, idx)
 	local n = math.clamp(math.noise(x * 0.045, z * 0.045, areaId * 3.1) + 0.5, 0, 1)
-	return a.grassA:Lerp(a.grassB, n)
+	local base = a.grassA:Lerp(a.grassB, n)
+	-- small per-cell jitter so neighbouring tufts read as separate clumps
+	local j = (hash(areaId, idx) - 0.5) * 0.14
+	return if j > 0 then base:Lerp(Color3.new(1, 1, 0.85), j) else base:Lerp(Color3.new(0, 0.08, 0), -j)
 end
 
-local function cutColor(areaId: number, idx: number): Color3
+local function cutColor(areaId: number, idx: number, shade: number): Color3
 	local a = Areas[areaId]
+	local base = if shade == 0 then a.cutA else a.cutB
+	local j = (hash(areaId, idx, 2) - 0.5) * 0.05
+	return if j > 0 then base:Lerp(Color3.new(1, 1, 1), j) else base:Lerp(Color3.new(0, 0, 0), -j)
+end
+
+local function flowerOffset(areaId: number, idx: number, h: number): CFrame
+	local x, z = Grid.CellCenter(areaId, idx)
 	local g = Grid.Info(areaId)
-	local col = idx % g.cols
-	return if (col // 2) % 2 == 0 then a.cutA else a.cutB
+	local ox = (hash(areaId, idx, 5) - 0.5) * g.cell * 0.5
+	local oz = (hash(areaId, idx, 6) - 0.5) * g.cell * 0.5
+	return CFrame.new(x + ox, GROUND_TOP + h + 0.2, z + oz)
 end
 
 local function uncutCFrame(areaId: number, idx: number, h: number): CFrame
@@ -61,7 +90,7 @@ end
 local function buildArea(areaId: number)
 	local st = areaStates[areaId]
 	if st and st.built then return end
-	st = { parts = {}, cutAt = {}, queue = {}, qHead = 1, built = false }
+	st = { parts = {}, flowers = {}, cutAt = {}, queue = {}, qHead = 1, built = false }
 	areaStates[areaId] = st
 	local g = Grid.Info(areaId)
 	local sub = Instance.new("Folder")
@@ -75,7 +104,7 @@ local function buildArea(areaId: number)
 		p.CanQuery = false
 		p.CanTouch = false
 		p.CastShadow = false
-		p.Material = if areaId == 5 then Enum.Material.Glass else Enum.Material.SmoothPlastic
+		p.Material = uncutMaterial(areaId)
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
 		p.Size = Vector3.new(g.cell, h, g.cell)
@@ -83,6 +112,21 @@ local function buildArea(areaId: number)
 		p.Color = uncutColor(areaId, idx)
 		p.Parent = chunk
 		st.parts[idx] = p
+		if hash(areaId, idx, 9) < FLOWER_CHANCE then
+			local f = Instance.new("Part")
+			f.Shape = Enum.PartType.Ball
+			f.Anchored = true
+			f.CanCollide = false
+			f.CanQuery = false
+			f.CanTouch = false
+			f.CastShadow = false
+			f.Material = if areaId == 5 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			f.Size = Vector3.new(0.8, 0.8, 0.8)
+			f.Color = FLOWER_COLORS[1 + math.floor(hash(areaId, idx, 3) * #FLOWER_COLORS)]
+			f.CFrame = flowerOffset(areaId, idx, h)
+			f.Parent = chunk
+			st.flowers[idx] = f
+		end
 		if idx % 250 == 249 then
 			for _, c in chunk:GetChildren() do c.Parent = sub end
 			if not sub.Parent then sub.Parent = folder end
@@ -105,9 +149,13 @@ local function cutCell(areaId: number, idx: number)
 	st.cutAt[idx] = now
 	local g = Grid.Info(areaId)
 	local x, z = Grid.CellCenter(areaId, idx)
-	p.Size = Vector3.new(g.cell, CUT_HEIGHT, g.cell)
-	p.CFrame = CFrame.new(x, GROUND_TOP + CUT_HEIGHT / 2, z)
-	p.Color = cutColor(areaId, idx)
+	p.Material = Enum.Material.SmoothPlastic
+	p.Color = cutColor(areaId, idx, currentShade)
+	TweenService:Create(p, cutInfo, { Size = Vector3.new(g.cell, CUT_HEIGHT, g.cell), CFrame = CFrame.new(x, GROUND_TOP + CUT_HEIGHT / 2, z) }):Play()
+	local flower = st.flowers[idx]
+	if flower then
+		flower.Transparency = 1
+	end
 	table.insert(st.queue, { idx = idx, t = now + Areas[areaId].regen + 0.3 })
 	local list = pending[areaId]
 	if not list then
@@ -127,7 +175,14 @@ local function regrow(areaId: number, idx: number)
 	local g = Grid.Info(areaId)
 	local h = grassHeight(areaId, idx)
 	p.Color = uncutColor(areaId, idx)
+	p.Material = uncutMaterial(areaId)
 	TweenService:Create(p, regrowInfo, { Size = Vector3.new(g.cell, h, g.cell), CFrame = uncutCFrame(areaId, idx, h) }):Play()
+	local flower = st.flowers[idx]
+	if flower then
+		task.delay(0.35, function()
+			if not st.cutAt[idx] then flower.Transparency = 0 end
+		end)
+	end
 end
 
 -- Visuals that follow the mower
@@ -233,6 +288,19 @@ function Mowing.Start()
 		if detectAcc >= DETECT_INTERVAL then
 			detectAcc = 0
 			emitThisFrame = 0
+			-- stripe shade from the dominant direction of travel
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if hrp then
+				local v = hrp.AssemblyLinearVelocity
+				if math.abs(v.X) > 2 or math.abs(v.Z) > 2 then
+					if math.abs(v.Z) >= math.abs(v.X) then
+						currentShade = if v.Z > 0 then 0 else 1
+					else
+						currentShade = if v.X > 0 then 0 else 1
+					end
+				end
+			end
 			local areaId = Grid.AreaAt(pos.X, pos.Z, radius)
 			Mowing.CurrentArea = areaId
 			if areaId and areaId <= snap.unlockedArea then
