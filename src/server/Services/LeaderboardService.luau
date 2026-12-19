@@ -20,6 +20,9 @@ local LB = {}
 local G
 local store: OrderedDataStore? = nil
 local names: { [number]: string } = {}
+
+-- Roblox's default R15 "/e dance" animations (owned by Roblox), one per podium.
+local DANCES = { "rbxassetid://507771019", "rbxassetid://507776043", "rbxassetid://507777268" }
 local statues: { [number]: { userId: number, model: Model? } } = {}
 
 function LB.Init(g)
@@ -112,10 +115,15 @@ local function setStatue(rank: number, userId: number?, label: string?)
 	statues[rank] = { userId = userId or 0, model = nil }
 	local stand = standPart(rank)
 	if not userId or not stand then return end
+	-- Build from the player's full avatar outfit, always as an R15 rig.
 	local ok, model = pcall(function()
-		return Players:CreateHumanoidModelFromUserIdAsync(userId)
+		local desc = Players:GetHumanoidDescriptionFromUserIdAsync(userId)
+		return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 	end)
-	if not ok or not model then return end
+	if not ok or not model then
+		warn("[MowAMillion] Statue build failed:", model)
+		return
+	end
 	if statues[rank].userId ~= userId then
 		model:Destroy()
 		return
@@ -128,12 +136,17 @@ local function setStatue(rank: number, userId: number?, label: string?)
 		return
 	end
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	-- Stream the statue as one piece so accessories never pop in/out separately.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	-- Only the root is anchored so the body can still animate.
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
-			d.Anchored = true
+			d.Anchored = false
 			d.CanCollide = false
+			d.CanQuery = false
 		end
 	end
+	root.Anchored = true
 	local height = if hum.RigType == Enum.HumanoidRigType.R15 then hum.HipHeight + root.Size.Y / 2 else 3
 	model:PivotTo(stand.CFrame * CFrame.new(0, height, 0))
 	local head = model:FindFirstChild("Head")
@@ -169,6 +182,19 @@ local function setStatue(rank: number, userId: number?, label: string?)
 	end
 	model.Parent = stand.Parent
 	statues[rank].model = model
+
+	-- Loop a default dance (played on the server, so every client sees it).
+	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+	animator.Parent = hum
+	local anim = Instance.new("Animation")
+	anim.AnimationId = DANCES[rank] or DANCES[1]
+	local okAnim, track = pcall(function()
+		return animator:LoadAnimation(anim)
+	end)
+	if okAnim and track then
+		track.Looped = true
+		track:Play()
+	end
 end
 
 --------------------------------------------------------------------- refresh
