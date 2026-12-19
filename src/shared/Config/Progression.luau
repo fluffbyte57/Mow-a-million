@@ -14,6 +14,17 @@ function M.RebirthCost(rebirths: number): number
 	return math.floor(M.Rebirth.baseCost * M.Rebirth.costGrowth ^ rebirths)
 end
 
+-- Grass bag: mowing fills the bag (1 per grass tile cut); walk onto a sell pad to cash it in.
+-- capacity(level) = base * growth ^ level, where level is the "bag" upgrade.
+M.Bag = {
+	base = 100,
+	growth = 1.3,
+}
+
+function M.BagCapacity(level: number): number
+	return math.floor(M.Bag.base * M.Bag.growth ^ (level or 0))
+end
+
 M.Golden = {
 	chance = 0.02, -- chance a cut cell is a golden clipping
 	mult = 10, -- golden clipping value multiplier

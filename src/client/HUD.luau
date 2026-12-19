@@ -53,11 +53,16 @@ local cashLabel = K.label({
 	Text = "$0", TextSize = 40, TextColor3 = C.White, TextStrokeTransparency = 0.2, TextStrokeColor3 = C.GreenDark,
 	Size = UDim2.new(1, -70, 1, 0), Position = UDim2.fromOffset(62, 0), Parent = cashPill,
 })
-local subLabel = K.label({
-	Text = "", TextSize = 18, TextColor3 = C.White, TextStrokeTransparency = 0.3,
-	AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(400, 22),
-	TextXAlignment = Enum.TextXAlignment.Center, Parent = gui,
-})
+-- Grass bag meter (fills while mowing, empties at a sell pad)
+local bagFrame = K.new("Frame", {
+	Name = "Bag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 76),
+	Size = UDim2.fromOffset(280, 34), BackgroundColor3 = C.White, Parent = gui,
+}, { K.corner(17), K.stroke(C.Ink, 3) })
+local bagStroke = bagFrame:FindFirstChildOfClass("UIStroke")
+K.label({ Text = "🎒", TextSize = 22, Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(4, 0), TextXAlignment = Enum.TextXAlignment.Center, Parent = bagFrame })
+local bagBar, setBagBar, bagFill = K.bar({ Position = UDim2.fromOffset(38, 8), Size = UDim2.new(1, -48, 0, 18), Parent = bagFrame })
+local bagText = K.label({ Text = "", TextSize = 15, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3, Parent = bagBar })
+local bagFull = false
 
 local shownCash = 0
 local lastCash = 0
@@ -172,7 +177,7 @@ autoBtn.Visible = false
 
 --------------------------------------------------------------------- toasts
 local toastHolder = K.new("Frame", {
-	BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 104),
+	BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 118),
 	Size = UDim2.fromOffset(460, 140), Parent = gui,
 }, { K.new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }) })
 local toastOrder = 0
@@ -203,7 +208,7 @@ local hint = K.new("Frame", {
 	Name = "Hint", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -96),
 	Size = UDim2.fromOffset(420, 52), BackgroundColor3 = C.Ink, Visible = false, Parent = gui,
 }, { K.corner(26), K.stroke(C.White, 3) })
-K.label({ Text = "👉 Walk over the tall grass to mow it!", TextSize = 22, TextColor3 = C.White, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = hint })
+local hintLabel = K.label({ Text = "👉 Walk over the tall grass to mow it!", TextSize = 22, TextColor3 = C.White, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = hint })
 
 local worldHint: BillboardGui? = nil
 local function ensureWorldHint()
@@ -308,7 +313,13 @@ local function refresh()
 		TweenService:Create(cashScale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	end
 	lastCash = s.cash
-	subLabel.Text = string.format("🌱 %s grass   •   ~%s/min", Format.Number(s.grass), Format.Cash(s.ratePerMinute))
+	local bag = s.bag
+	if bag then
+		bagFull = bag.count >= bag.capacity
+		setBagBar(bag.count / math.max(1, bag.capacity))
+		bagFill.BackgroundColor3 = if bagFull then C.Red elseif bag.count / bag.capacity > 0.75 then C.Orange else C.Green
+		bagText.Text = if bagFull then "BAG FULL! SELL AT 💰" else string.format("%s / %s  (%s)", Format.Number(bag.count), Format.Number(bag.capacity), Format.Cash(bag.value))
+	end
 
 	local g = computeGoal(s)
 	goalTitle.Text = "NEXT: " .. g.title
@@ -359,7 +370,9 @@ local function refresh()
 	K.setButtonColor(autoBtn, AutoMow.Enabled and C.Green or C.Gray)
 
 	local newbie = s.grass < 30
-	hint.Visible = newbie
+	hint.Visible = newbie or bagFull
+	hintLabel.Text = if bagFull then "🎒 Bag full! Walk onto a 💰 SELL pad" else "👉 Walk over the tall grass to mow it!"
+	hint.BackgroundColor3 = if bagFull then C.Red else C.Ink
 	if newbie then
 		ensureWorldHint()
 	end
@@ -397,6 +410,11 @@ function HUD.Start()
 			goalStroke.Thickness = 3
 		end
 		hint.Position = UDim2.new(0.5, 0, 1, -96 + math.sin(t * 4) * 4)
+		if bagFull then
+			bagStroke.Color = C.Red:Lerp(C.Gold, (math.sin(t * 8) + 1) / 2)
+		else
+			bagStroke.Color = C.Ink
+		end
 	end)
 
 	-- 1 Hz refresh for timers
@@ -419,6 +437,14 @@ function HUD.Start()
 		elseif kind == "Reward" then
 			showToast("🎁 " .. tostring(arg), C.Purple)
 			Sound.Play("LevelUp", 0.35, 1.2)
+		elseif kind == "Sold" then
+			showToast(string.format("💰 Sold %s grass for %s!", Format.Number(arg2 or 0), Format.Cash(arg or 0)), C.Gold)
+			Sound.Play("Coin", 0.6, 1.1)
+			confetti(12)
+		elseif kind == "BagFull" then
+			local s = State.Snapshot
+			local tip = if s and (s.upgrades.bag or 0) < 3 then " Bigger bags at the Market!" else ""
+			showToast("🎒 Bag full! Sell it at a 💰 pad." .. tip, C.Red)
 		elseif kind == "Toast" then
 			showToast(tostring(arg), if arg2 then C.Green else C.Red)
 		elseif kind == "Purchase" then

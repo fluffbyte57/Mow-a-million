@@ -21,6 +21,15 @@ type State = { cut: { [number]: { [number]: number } }, tokens: number, last: nu
 local states: { [Player]: State } = {}
 
 local rng = Random.new()
+local lastFullNotice: { [Player]: number } = {}
+
+local function notifyFull(player: Player)
+	local now = os.clock()
+	if now - (lastFullNotice[player] or 0) > 4 then
+		lastFullNotice[player] = now
+		G.Remotes.Effect:FireClient(player, "BagFull")
+	end
+end
 
 function GrassService.Init(g)
 	G = g
@@ -50,6 +59,13 @@ local function onCut(player: Player, areaId: any, indices: any)
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not root then return end
 
+	local capacity = Progression.BagCapacity(data.upgrades.bag or 0)
+	local remaining = capacity - data.bag.count
+	if remaining <= 0 then
+		notifyFull(player)
+		return
+	end
+
 	local stats = G.Economy.ComputeStats(player)
 	local grid = Grid.Info(areaId)
 	local state = getState(player)
@@ -78,7 +94,7 @@ local function onCut(player: Player, areaId: any, indices: any)
 	local count = 0
 	for _, idx in indices do
 		count += 1
-		if count > MAX_BATCH or state.tokens < 1 then break end
+		if count > MAX_BATCH or state.tokens < 1 or accepted >= remaining then break end
 		if typeof(idx) == "number" and idx == math.floor(idx) and idx >= 0 and idx < grid.count then
 			local last = cutTimes[idx]
 			if not last or now - last >= area.regen - REGEN_SLACK then
@@ -103,7 +119,14 @@ local function onCut(player: Player, areaId: any, indices: any)
 
 	data.grass += grass
 	data.goldenTotal += #golden
-	G.Economy.AddCash(player, earned)
+	-- Mowed grass goes into the bag; it becomes cash at a sell pad.
+	data.bag.count += accepted
+	data.bag.value += earned
+	G.Economy.UpdateLeaderstats(player)
+	G.Economy.MarkDirty(player)
+	if data.bag.count >= capacity then
+		notifyFull(player)
+	end
 	G.Retention.Progress(player, "grass", grass)
 	if #golden > 0 then
 		G.Retention.Progress(player, "golden", #golden)
@@ -118,6 +141,7 @@ function GrassService.Start()
 	G.Remotes.Cut.OnServerEvent:Connect(onCut)
 	Players.PlayerRemoving:Connect(function(p)
 		states[p] = nil
+		lastFullNotice[p] = nil
 	end)
 end
 

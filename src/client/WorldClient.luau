@@ -61,6 +61,28 @@ local function updatePlaza(snap)
 			end
 		end
 	end
+	-- Sell pads shout louder when the bag is full.
+	local stations = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("SellStations")
+	if stations and snap.bag then
+		local full = snap.bag.count >= snap.bag.capacity
+		for _, st in stations:GetChildren() do
+			local board = st:FindFirstChild("SignBoard")
+			if board then
+				for _, sg in board:GetChildren() do
+					local label = sg:FindFirstChild("Label") :: TextLabel?
+					if label then
+						label.Text = if full then "💰 SELL HERE!" else "💰 SELL GRASS"
+						label.BackgroundColor3 = if full then Color3.fromRGB(235, 70, 70) else Color3.fromRGB(60, 160, 80)
+					end
+				end
+			end
+			local rim = st:FindFirstChild("PadRim") :: BasePart?
+			if rim then
+				rim.Color = if full then Color3.fromRGB(255, 70, 70) else Color3.fromRGB(60, 170, 80)
+			end
+		end
+	end
+
 	local crates = plazaPart("Market", "Crates")
 	if crates then
 		for _, holder in crates:GetChildren() do

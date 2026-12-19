@@ -56,7 +56,7 @@ function Effects.CashPopup(amount: number, pos: Vector3?)
 		windowOpen = false
 		if accPos and acc > 0 then
 			local jitter = Vector3.new(math.random(-15, 15) / 10, 0, math.random(-15, 15) / 10)
-			popup("+" .. Format.Cash(acc), accPos + jitter, Color3.fromRGB(140, 255, 120), 30, 3.5)
+			popup("🎒 +" .. Format.Cash(acc), accPos + jitter, Color3.fromRGB(140, 255, 120), 30, 3.5)
 		end
 		acc = 0
 		if os.clock() - lastCoin > 0.18 then

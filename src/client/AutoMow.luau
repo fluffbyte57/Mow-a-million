@@ -21,6 +21,33 @@ local function currentArea(): number?
 	return s.unlockedArea
 end
 
+local function bagFull(): boolean
+	local s = State.Snapshot
+	return s ~= nil and s.bag ~= nil and s.bag.count >= s.bag.capacity
+end
+
+-- Walk to this area's sell pad, wait for the sale, then come back.
+local function sellTrip(hum: Humanoid, root: BasePart, areaId: number, myId: number)
+	local stations = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("SellStations")
+	local station = stations and stations:FindFirstChild("Station" .. areaId)
+	local pad = station and station:FindFirstChild("Pad") :: BasePart?
+	if not pad then return end
+	local back = root.Position
+	local t0 = os.clock()
+	hum:MoveTo(pad.Position)
+	while AutoMow.Enabled and runId == myId and os.clock() - t0 < 25 do
+		if not bagFull() then break end
+		if os.clock() - t0 > 0.5 and root.AssemblyLinearVelocity.Magnitude < 0.5 then
+			hum:MoveTo(pad.Position)
+		end
+		task.wait(0.2)
+	end
+	if AutoMow.Enabled and runId == myId then
+		hum:MoveTo(back)
+		hum.MoveToFinished:Wait()
+	end
+end
+
 local function run(myId: number)
 	while AutoMow.Enabled and runId == myId do
 		local s = State.Snapshot
@@ -44,11 +71,18 @@ local function run(myId: number)
 			local sx = leftToRight and x0 or x1
 			for _, target in { Vector3.new(sx, root.Position.Y, z), Vector3.new(tx, root.Position.Y, z) } do
 				if not (AutoMow.Enabled and runId == myId) then break end
+				if bagFull() then
+					sellTrip(hum, root, areaId, myId)
+				end
 				hum:MoveTo(target)
 				local t0 = os.clock()
 				while AutoMow.Enabled and runId == myId and os.clock() - t0 < 20 do
 					local p = root.Position
 					if Vector3.new(p.X - target.X, 0, p.Z - target.Z).Magnitude < 2 then break end
+					if bagFull() then
+						sellTrip(hum, root, areaId, myId)
+						hum:MoveTo(target)
+					end
 					if os.clock() - t0 > 0.5 and root.AssemblyLinearVelocity.Magnitude < 0.5 then
 						hum:MoveTo(target) -- MoveTo times out after 8s; nudge it
 					end

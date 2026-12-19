@@ -140,6 +140,11 @@ end
 
 local pending: { [number]: { number } } = {}
 local emitThisFrame = 0
+-- Cells cut since the last server snapshot, so a full bag stops mowing right away.
+local cutSinceSync = 0
+State.Changed:Connect(function()
+	cutSinceSync = 0
+end)
 
 local function cutCell(areaId: number, idx: number)
 	local st = areaStates[areaId]
@@ -164,6 +169,7 @@ local function cutCell(areaId: number, idx: number)
 	end
 	table.insert(list, idx)
 	emitThisFrame += 1
+	cutSinceSync += 1
 	Mowing.CellsCutThisSession += 1
 end
 
@@ -306,8 +312,11 @@ function Mowing.Start()
 			if areaId and areaId <= snap.unlockedArea then
 				local st = areaStates[areaId]
 				if st and st.built then
+					local bag = snap.bag
+					local room = if bag then bag.capacity - bag.count - cutSinceSync else math.huge
 					Grid.ForEachInRadius(areaId, pos.X, pos.Z, radius, function(idx)
-						if not st.cutAt[idx] then
+						if room > 0 and not st.cutAt[idx] then
+							room -= 1
 							cutCell(areaId, idx)
 						end
 					end)

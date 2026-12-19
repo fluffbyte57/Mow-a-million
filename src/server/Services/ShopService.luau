@@ -151,7 +151,8 @@ function handlers.Rebirth(player, data)
 	data.cash = Progression.Rebirth.startCashPer * data.rebirths
 	data.highestMower = 1
 	data.equippedMower = 1
-	data.upgrades = { width = 0, engine = 0, value = 0 }
+	data.upgrades = { width = 0, engine = 0, value = 0, bag = 0 }
+	data.bag = { count = 0, value = 0 }
 	data.unlockedArea = 1
 	G.Grass.ResetPlayer(player)
 	G.Mower.Refresh(player)

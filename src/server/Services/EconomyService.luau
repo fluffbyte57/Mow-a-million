@@ -172,6 +172,7 @@ function Economy.BuildSnapshot(player: Player)
 		paints = G.Shop.OwnedPaints(player),
 		boosts = data.boosts,
 		goldenTotal = data.goldenTotal,
+		bag = { count = data.bag.count, value = data.bag.value, capacity = Progression.BagCapacity(data.upgrades.bag or 0) },
 		stats = Economy.ComputeStats(player),
 		ratePerMinute = Economy.RatePerMinute(player),
 		passes = passes,

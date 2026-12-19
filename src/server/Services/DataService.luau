@@ -24,7 +24,8 @@ local function defaultData()
 		grass = 0,
 		highestMower = 1,
 		equippedMower = 1,
-		upgrades = { width = 0, engine = 0, value = 0 },
+		upgrades = { width = 0, engine = 0, value = 0, bag = 0 },
+		bag = { count = 0, value = 0 }, -- grass waiting to be sold
 		unlockedArea = 1,
 		rebirths = 0,
 		paint = "stock",
