@@ -75,8 +75,11 @@ local function menuColumn(name: string, right: boolean)
 	return K.new("Frame", {
 		Name = name, BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(if right then 1 else 0, 0.5), Position = UDim2.new(if right then 1 else 0, if right then -10 else 10, 0.5, 20),
-		Size = UDim2.fromOffset(66, 340), Parent = gui,
-	}, { K.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }) })
+		Size = UDim2.fromOffset(124, 400), Parent = gui,
+	}, { K.new("UIListLayout", {
+		Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center,
+		HorizontalAlignment = if right then Enum.HorizontalAlignment.Right else Enum.HorizontalAlignment.Left,
+	}) })
 end
 local menu = menuColumn("Menu", false)
 local menuRight = menuColumn("MenuRight", true)
@@ -96,7 +99,7 @@ local menuDefs = {
 local menuButtons = {}
 local openStarterOffer: () -> () -- defined further down
 for i, def in menuDefs do
-	local b = K.button({ Name = def.id, Size = UDim2.fromOffset(60, 52), Color = def.color, Text = "", LayoutOrder = i, Parent = if def.right then menuRight else menu }, function()
+	local b = K.button({ Name = def.id, Size = UDim2.fromOffset(120, 48), Color = def.color, Text = "", LayoutOrder = i, Parent = if def.right then menuRight else menu }, function()
 		if def.offer then
 			openStarterOffer()
 		elseif def.goto then
@@ -107,8 +110,9 @@ for i, def in menuDefs do
 		end
 	end)
 	menuButtons[def.id] = b
-	K.label({ Text = def.icon, TextSize = 23, Size = UDim2.new(1, 0, 0, 31), Position = UDim2.fromOffset(0, 2), TextXAlignment = Enum.TextXAlignment.Center, Parent = b })
-	K.label({ Text = def.label, TextSize = 13, TextColor3 = C.White, TextStrokeTransparency = 0.4, Position = UDim2.fromOffset(0, 31), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, Parent = b })
+	-- Wide button: icon on the left, label next to it.
+	K.label({ Text = def.icon, TextSize = 24, Size = UDim2.fromOffset(40, 48), Position = UDim2.fromOffset(6, 0), TextXAlignment = Enum.TextXAlignment.Center, Parent = b })
+	K.label({ Text = def.label, TextSize = 18, TextColor3 = C.White, TextStrokeTransparency = 0.4, Position = UDim2.fromOffset(46, 0), Size = UDim2.new(1, -52, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, Parent = b })
 	local badge = K.new("Frame", {
 		Name = "Badge", Size = UDim2.fromOffset(18, 18), Position = if def.right then UDim2.new(0, -6, 0, -6) else UDim2.new(1, -12, 0, -6),
 		BackgroundColor3 = C.Red, Visible = false, ZIndex = 3, Parent = b,
