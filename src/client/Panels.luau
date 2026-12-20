@@ -356,6 +356,7 @@ builders.Store = { title = "💎 Store", color = C.Gold, build = function()
 		return rows
 	end
 
+	local starterRows = productRows("⭐ Starter Pack (one-time)", 4, { "StarterPack" }, Color3.fromRGB(255, 110, 60))
 	local cashRows = productRows("💵 Cash Packs", 10, { "Cash100K", "Cash500K", "Cash1M", "Cash5M", "Cash10M" }, C.Green)
 	local boostRows = productRows("⏱️ Boosts & Paint", 20, { "CashBoost15", "LuckBoost15", "CosmeticBundle" }, C.Blue)
 
@@ -388,10 +389,10 @@ builders.Store = { title = "💎 Store", color = C.Gold, build = function()
 				setBtn(r.button, "R$ " .. p.robux, C.Green)
 			end
 		end
-		for _, group in { cashRows, boostRows, tipRows } do
+		for _, group in { starterRows, cashRows, boostRows, tipRows } do
 			for key, r in group do
 				local p = Monetization.Products[key]
-				if p.kind == "paint" and s.paints[p.paint] then
+				if (p.kind == "paint" and s.paints[p.paint]) or (p.kind == "starter" and s.starterPack) then
 					setBtn(r.button, "OWNED ✔", C.Gray)
 				elseif p.id == 0 then
 					setBtn(r.button, if studio then "TEST (Studio)" else "Soon", C.Gray)
@@ -451,7 +452,7 @@ end
 function Panels.Init(gui: ScreenGui)
 	frame = K.new("Frame", {
 		Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52),
-		Size = UDim2.fromOffset(640, 470), BackgroundColor3 = C.Panel, Visible = false, ZIndex = 5, Parent = gui,
+		Size = UDim2.fromOffset(560, 420), BackgroundColor3 = C.Panel, Visible = false, ZIndex = 5, Parent = gui,
 	}, { K.corner(22), K.stroke(C.Ink, 4) })
 	frameScale = K.new("UIScale", { Parent = frame })
 	titleBar = K.new("Frame", { Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = C.Orange, Parent = frame }, { K.corner(22) })

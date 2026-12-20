@@ -45,36 +45,41 @@ local cashPill = K.new("Frame", {
 	Name = "Cash",
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 8),
-	Size = UDim2.fromOffset(300, 62),
+	Size = UDim2.fromOffset(230, 48),
 	BackgroundColor3 = C.Green,
 	Parent = gui,
-}, { K.corner(31), K.stroke(C.GreenDark, 4) })
+}, { K.corner(24), K.stroke(C.GreenDark, 3) })
 local cashScale = K.new("UIScale", { Parent = cashPill })
-K.label({ Text = "💵", TextSize = 36, Size = UDim2.fromOffset(56, 62), Position = UDim2.fromOffset(8, 0), TextXAlignment = Enum.TextXAlignment.Center, Parent = cashPill })
+K.label({ Text = "💵", TextSize = 28, Size = UDim2.fromOffset(44, 48), Position = UDim2.fromOffset(6, 0), TextXAlignment = Enum.TextXAlignment.Center, Parent = cashPill })
 local cashLabel = K.label({
-	Text = "$0", TextSize = 40, TextColor3 = C.White, TextStrokeTransparency = 0.2, TextStrokeColor3 = C.GreenDark,
-	Size = UDim2.new(1, -70, 1, 0), Position = UDim2.fromOffset(62, 0), Parent = cashPill,
+	Text = "$0", TextSize = 31, TextColor3 = C.White, TextStrokeTransparency = 0.2, TextStrokeColor3 = C.GreenDark,
+	Size = UDim2.new(1, -56, 1, 0), Position = UDim2.fromOffset(50, 0), Parent = cashPill,
 })
 -- Grass bag meter (fills while mowing, empties at a sell pad)
 local bagFrame = K.new("Frame", {
-	Name = "Bag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 76),
-	Size = UDim2.fromOffset(280, 34), BackgroundColor3 = C.White, Parent = gui,
-}, { K.corner(17), K.stroke(C.Ink, 3) })
+	Name = "Bag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 62),
+	Size = UDim2.fromOffset(230, 28), BackgroundColor3 = C.White, Parent = gui,
+}, { K.corner(14), K.stroke(C.Ink, 2) })
 local bagStroke = bagFrame:FindFirstChildOfClass("UIStroke")
-K.label({ Text = "🎒", TextSize = 22, Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(4, 0), TextXAlignment = Enum.TextXAlignment.Center, Parent = bagFrame })
-local bagBar, setBagBar, bagFill = K.bar({ Position = UDim2.fromOffset(38, 8), Size = UDim2.new(1, -48, 0, 18), Parent = bagFrame })
-local bagText = K.label({ Text = "", TextSize = 15, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3, Parent = bagBar })
+K.label({ Text = "🎒", TextSize = 18, Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(3, 0), TextXAlignment = Enum.TextXAlignment.Center, Parent = bagFrame })
+local bagBar, setBagBar, bagFill = K.bar({ Position = UDim2.fromOffset(31, 6), Size = UDim2.new(1, -39, 0, 16), Parent = bagFrame })
+local bagText = K.label({ Text = "", TextSize = 13, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3, Parent = bagBar })
 local bagFull = false
 
 local shownCash = 0
 local lastCash = 0
 
 --------------------------------------------------------------------- menu
-local menu = K.new("Frame", {
-	Name = "Menu", BackgroundTransparency = 1,
-	AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 10),
-	Size = UDim2.fromOffset(84, 560), Parent = gui,
-}, { K.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }) })
+-- Menu buttons are split: travel & progress on the left, money & extras on the right.
+local function menuColumn(name: string, right: boolean)
+	return K.new("Frame", {
+		Name = name, BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(if right then 1 else 0, 0.5), Position = UDim2.new(if right then 1 else 0, if right then -10 else 10, 0.5, 20),
+		Size = UDim2.fromOffset(66, 340), Parent = gui,
+	}, { K.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }) })
+end
+local menu = menuColumn("Menu", false)
+local menuRight = menuColumn("MenuRight", true)
 
 local badges = {}
 local menuDefs = {
@@ -83,39 +88,45 @@ local menuDefs = {
 	{ id = "Areas", icon = "🗺️", label = "Areas", color = C.Blue },
 	{ id = "Quests", icon = "📜", label = "Quests", color = C.Purple },
 	{ id = "Daily", icon = "🎁", label = "Daily", color = C.Pink },
-	{ id = "Rebirth", icon = "🔄", label = "Rebirth", color = C.Red },
-	{ id = "Paints", icon = "🎨", label = "Paints", color = C.Teal },
-	{ id = "Store", icon = "💎", label = "Store", color = C.Gold },
+	{ id = "Starter", icon = "⭐", label = "Starter", color = Color3.fromRGB(255, 110, 60), right = true, offer = true },
+	{ id = "Store", icon = "💎", label = "Store", color = C.Gold, right = true },
+	{ id = "Rebirth", icon = "🔄", label = "Rebirth", color = C.Red, right = true },
+	{ id = "Paints", icon = "🎨", label = "Paints", color = C.Teal, right = true },
 }
+local menuButtons = {}
+local openStarterOffer: () -> () -- defined further down
 for i, def in menuDefs do
-	local b = K.button({ Name = def.id, Size = UDim2.fromOffset(72, 60), Color = def.color, Text = "", LayoutOrder = i, Parent = menu }, function()
-		if def.goto then
+	local b = K.button({ Name = def.id, Size = UDim2.fromOffset(60, 52), Color = def.color, Text = "", LayoutOrder = i, Parent = if def.right then menuRight else menu }, function()
+		if def.offer then
+			openStarterOffer()
+		elseif def.goto then
 			Panels.Close()
 			State.Request("GoTo", def.goto)
 		else
 			Panels.Toggle(def.id)
 		end
 	end)
-	K.label({ Text = def.icon, TextSize = 28, Size = UDim2.new(1, 0, 0, 36), TextXAlignment = Enum.TextXAlignment.Center, Parent = b })
-	K.label({ Text = def.label, TextSize = 15, TextColor3 = C.White, TextStrokeTransparency = 0.4, Position = UDim2.fromOffset(0, 36), Size = UDim2.new(1, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Center, Parent = b })
+	menuButtons[def.id] = b
+	K.label({ Text = def.icon, TextSize = 23, Size = UDim2.new(1, 0, 0, 31), Position = UDim2.fromOffset(0, 2), TextXAlignment = Enum.TextXAlignment.Center, Parent = b })
+	K.label({ Text = def.label, TextSize = 13, TextColor3 = C.White, TextStrokeTransparency = 0.4, Position = UDim2.fromOffset(0, 31), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, Parent = b })
 	local badge = K.new("Frame", {
-		Name = "Badge", Size = UDim2.fromOffset(22, 22), Position = UDim2.new(1, -14, 0, -8),
+		Name = "Badge", Size = UDim2.fromOffset(18, 18), Position = if def.right then UDim2.new(0, -6, 0, -6) else UDim2.new(1, -12, 0, -6),
 		BackgroundColor3 = C.Red, Visible = false, ZIndex = 3, Parent = b,
 	}, { K.corner(11), K.stroke(C.White, 2) })
-	K.label({ Text = "!", TextSize = 16, TextColor3 = C.White, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4, Parent = badge })
+	K.label({ Text = "!", TextSize = 13, TextColor3 = C.White, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4, Parent = badge })
 	badges[def.id] = badge
 end
 
 --------------------------------------------------------------------- next goal
 local goal = K.button({
-	Name = "Goal", Size = UDim2.fromOffset(470, 64), AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -14), Color = C.White, Text = "", Parent = gui,
+	Name = "Goal", Size = UDim2.fromOffset(380, 50), AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -10), Color = C.White, Text = "", Parent = gui,
 })
 local goalStroke = goal:FindFirstChildOfClass("UIStroke")
 goalStroke.Color = C.Ink
-local goalTitle = K.label({ Text = "", TextSize = 20, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 24), Parent = goal })
-local goalBarFrame, setGoalBar, goalFill = K.bar({ Position = UDim2.new(0, 14, 0, 36), Size = UDim2.new(1, -28, 0, 16), Parent = goal })
-local goalAmount = K.label({ Text = "", TextSize = 14, TextColor3 = C.Ink, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3, Parent = goalBarFrame })
+local goalTitle = K.label({ Text = "", TextSize = 16, Position = UDim2.fromOffset(12, 4), Size = UDim2.new(1, -24, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Parent = goal })
+local goalBarFrame, setGoalBar, goalFill = K.bar({ Position = UDim2.new(0, 12, 0, 27), Size = UDim2.new(1, -24, 0, 15), Parent = goal })
+local goalAmount = K.label({ Text = "", TextSize = 12, TextColor3 = C.Ink, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3, Parent = goalBarFrame })
 local goalAction: (() -> ())? = nil
 local goalPulse = 0
 goal.Activated:Connect(function()
@@ -147,12 +158,12 @@ end
 --------------------------------------------------------------------- status chips (right side)
 local status = K.new("Frame", {
 	Name = "Status", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(250, 300), Parent = gui,
-}, { K.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Right }) })
+	Position = UDim2.new(1, -10, 0, 8), Size = UDim2.fromOffset(200, 220), Parent = gui,
+}, { K.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Right }) })
 
 local function chip(order: number, color: Color3)
-	local f = K.new("Frame", { Size = UDim2.fromOffset(250, 34), BackgroundColor3 = color, LayoutOrder = order, Visible = false, Parent = status }, { K.corner(17), K.stroke(K.darken(color, 0.35), 2) })
-	local t = K.label({ Text = "", TextSize = 17, TextColor3 = C.White, TextStrokeTransparency = 0.4, Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(10, 0), Parent = f })
+	local f = K.new("Frame", { Size = UDim2.fromOffset(200, 26), BackgroundColor3 = color, LayoutOrder = order, Visible = false, Parent = status }, { K.corner(13), K.stroke(K.darken(color, 0.35), 2) })
+	local t = K.label({ Text = "", TextSize = 13, TextColor3 = C.White, TextStrokeTransparency = 0.4, Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), TextTruncate = Enum.TextTruncate.AtEnd, Parent = f })
 	return f, t
 end
 local cashChip, cashChipText = chip(1, C.Green)
@@ -165,14 +176,14 @@ for i = 1, 2 do
 	eventChips[i] = { f = f, t = t }
 end
 -- Lawn party progress
-local partyProgress = K.new("Frame", { Size = UDim2.fromOffset(250, 40), BackgroundColor3 = C.White, LayoutOrder = 10, Parent = status }, { K.corner(12), K.stroke(C.Ink, 2) })
-K.label({ Text = "🎉 Server Lawn Party", TextSize = 14, Position = UDim2.fromOffset(10, 2), Size = UDim2.new(1, -20, 0, 18), Parent = partyProgress })
-local _, setPartyBar = K.bar({ Position = UDim2.new(0, 10, 0, 22), Size = UDim2.new(1, -20, 0, 10), Color = C.Pink, Parent = partyProgress })
+local partyProgress = K.new("Frame", { Size = UDim2.fromOffset(200, 32), BackgroundColor3 = C.White, LayoutOrder = 10, Parent = status }, { K.corner(10), K.stroke(C.Ink, 2) })
+K.label({ Text = "🎉 Server Lawn Party", TextSize = 12, Position = UDim2.fromOffset(8, 1), Size = UDim2.new(1, -16, 0, 15), Parent = partyProgress })
+local _, setPartyBar = K.bar({ Position = UDim2.new(0, 8, 0, 18), Size = UDim2.new(1, -16, 0, 8), Color = C.Pink, Parent = partyProgress })
 
 -- Auto-mow toggle
 local autoBtn = K.button({
-	Name = "AutoMow", Size = UDim2.fromOffset(150, 48), AnchorPoint = Vector2.new(1, 0.5),
-	Position = UDim2.new(1, -12, 0.55, 0), Color = C.Gray, Text = "🤖 Auto: OFF", TextSize = 20, Parent = gui,
+	Name = "AutoMow", Size = UDim2.fromOffset(124, 40), AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -10, 1, -10), Color = C.Gray, Text = "🤖 Auto: OFF", TextSize = 16, Parent = gui,
 }, function()
 	local s = State.Snapshot
 	if s and s.passes.AutoMow then
@@ -186,8 +197,8 @@ autoBtn.Visible = false
 
 --------------------------------------------------------------------- toasts
 local toastHolder = K.new("Frame", {
-	BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 118),
-	Size = UDim2.fromOffset(460, 140), Parent = gui,
+	BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 98),
+	Size = UDim2.fromOffset(400, 120), Parent = gui,
 }, { K.new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }) })
 local toastOrder = 0
 local function showToast(text: string, color: Color3?)
@@ -198,9 +209,9 @@ local function showToast(text: string, color: Color3?)
 	end
 	if #kids >= 3 then kids[1]:Destroy() end
 	local f = K.new("Frame", {
-		Size = UDim2.fromOffset(440, 38), BackgroundColor3 = color or C.Ink, LayoutOrder = toastOrder, Parent = toastHolder,
-	}, { K.corner(19) })
-	local t = K.label({ Text = text, TextSize = 19, TextColor3 = C.White, TextStrokeTransparency = 0.5, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Parent = f })
+		Size = UDim2.fromOffset(380, 30), BackgroundColor3 = color or C.Ink, LayoutOrder = toastOrder, Parent = toastHolder,
+	}, { K.corner(15) })
+	local t = K.label({ Text = text, TextSize = 15, TextColor3 = C.White, TextStrokeTransparency = 0.5, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Parent = f })
 	task.delay(2.4, function()
 		if f.Parent then
 			TweenService:Create(f, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
@@ -214,10 +225,10 @@ State.Toast:Connect(showToast)
 
 --------------------------------------------------------------------- new player hint
 local hint = K.new("Frame", {
-	Name = "Hint", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -96),
-	Size = UDim2.fromOffset(420, 52), BackgroundColor3 = C.Ink, Visible = false, Parent = gui,
-}, { K.corner(26), K.stroke(C.White, 3) })
-local hintLabel = K.label({ Text = "👉 Walk over the tall grass to mow it!", TextSize = 22, TextColor3 = C.White, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = hint })
+	Name = "Hint", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -70),
+	Size = UDim2.fromOffset(360, 40), BackgroundColor3 = C.Ink, Visible = false, Parent = gui,
+}, { K.corner(20), K.stroke(C.White, 2) })
+local hintLabel = K.label({ Text = "👉 Walk over the tall grass to mow it!", TextSize = 17, TextColor3 = C.White, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = hint })
 
 local worldHint: BillboardGui? = nil
 local function ensureWorldHint()
@@ -279,6 +290,52 @@ function HUD.Celebrate(title: string, sub: string, big: boolean?)
 		end
 	end)
 end
+
+--------------------------------------------------------------------- starter pack offer
+local offer = K.new("Frame", {
+	Name = "StarterOffer", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(360, 270), BackgroundColor3 = C.Panel, Visible = false, ZIndex = 40, Parent = gui,
+}, { K.corner(20), K.stroke(Color3.fromRGB(255, 110, 60), 4) })
+local offerScale = K.new("UIScale", { Parent = offer })
+local offerHead = K.new("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = Color3.fromRGB(255, 110, 60), ZIndex = 40, Parent = offer }, { K.corner(20) })
+K.new("Frame", { Size = UDim2.new(1, 0, 0, 20), Position = UDim2.new(0, 0, 1, -20), BackgroundColor3 = Color3.fromRGB(255, 110, 60), BorderSizePixel = 0, ZIndex = 40, Parent = offerHead })
+K.label({ Text = "⭐ STARTER PACK ⭐", TextSize = 26, TextColor3 = C.White, TextStrokeTransparency = 0.3, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 41, Parent = offerHead })
+local starter = Monetization.Products.StarterPack
+local perks = {
+	"💵  " .. Format.Cash(starter.cash) .. " cash right away",
+	"🚀  PERMANENT " .. Monetization.Perks.StarterPackCashMult .. "x money, forever",
+	"🍀  " .. starter.luckMinutes .. " min of Golden Luck",
+}
+for i, line in perks do
+	K.label({ Text = line, TextSize = 18, Position = UDim2.fromOffset(24, 60 + (i - 1) * 30), Size = UDim2.new(1, -48, 0, 28), ZIndex = 41, Parent = offer })
+end
+K.label({ Text = "One-time offer", TextSize = 13, TextColor3 = Color3.fromRGB(120, 126, 150), Position = UDim2.fromOffset(0, 152), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 41, Parent = offer })
+local offerBuy = K.button({ Size = UDim2.fromOffset(220, 50), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 174), Text = "R$ " .. starter.robux, TextSize = 24, Color = C.Green, ZIndex = 41, Parent = offer }, function()
+	MarketplaceService:PromptProductPurchase(player, starter.id)
+	offer.Visible = false
+end)
+local offerClose = K.label({ Text = "No thanks", TextSize = 14, TextColor3 = Color3.fromRGB(120, 126, 150), Position = UDim2.fromOffset(0, 232), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 41, Parent = offer })
+local closeBtn = K.new("TextButton", { BackgroundTransparency = 1, Text = "", Size = UDim2.fromScale(1, 1), ZIndex = 42, Parent = offerClose })
+closeBtn.Activated:Connect(function()
+	offer.Visible = false
+end)
+
+openStarterOffer = function()
+	local s = State.Snapshot
+	if s and s.starterPack then return end
+	Panels.Close()
+	offer.Visible = true
+	offerScale.Scale = 0.6
+	TweenService:Create(offerScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+end
+
+-- Offer it once per session, after the player has had a minute to play.
+task.delay(60, function()
+	local s = State.Snapshot
+	if s and not s.starterPack and s.grass >= 30 and Panels.Current() == nil then
+		openStarterOffer()
+	end
+end)
 
 --------------------------------------------------------------------- lawn nuke
 local flash = K.new("Frame", {
@@ -446,12 +503,13 @@ local function refresh()
 	end
 
 	autoBtn.Visible = true
+	menuButtons.Starter.Visible = not s.starterPack
 	if s.passes.AutoMow then
-		autoBtn.Size = UDim2.fromOffset(150, 48)
+		autoBtn.Size = UDim2.fromOffset(124, 40)
 		autoBtn.Text = AutoMow.Enabled and "🤖 Auto: ON" or "🤖 Auto: OFF"
 		K.setButtonColor(autoBtn, AutoMow.Enabled and C.Green or C.Gray)
 	else
-		autoBtn.Size = UDim2.fromOffset(170, 56)
+		autoBtn.Size = UDim2.fromOffset(136, 46)
 		autoBtn.Text = "🤖 Auto-Mow\nonly R$" .. Monetization.Passes.AutoMow.robux
 		K.setButtonColor(autoBtn, C.Gold)
 	end
@@ -460,7 +518,7 @@ local function refresh()
 	hint.Visible = newbie or bagFull
 	local bagTip = if (s.upgrades.bag or 0) < 3 then " (bigger bags at the Market)" else ""
 	hintLabel.Text = if bagFull then ("🎒 Bag full! Walk onto a 💰 SELL pad" .. bagTip) else "👉 Walk over the tall grass to mow it!"
-	hint.Size = if bagFull and bagTip ~= "" then UDim2.fromOffset(600, 52) else UDim2.fromOffset(420, 52)
+	hint.Size = if bagFull and bagTip ~= "" then UDim2.fromOffset(470, 40) else UDim2.fromOffset(360, 40)
 	hint.BackgroundColor3 = if bagFull then C.Red else C.Ink
 	if newbie then
 		ensureWorldHint()
@@ -498,7 +556,7 @@ function HUD.Start()
 			goalStroke.Color = C.Ink
 			goalStroke.Thickness = 3
 		end
-		hint.Position = UDim2.new(0.5, 0, 1, -96 + math.sin(t * 4) * 4)
+		hint.Position = UDim2.new(0.5, 0, 1, -70 + math.sin(t * 4) * 3)
 		if bagFull then
 			bagStroke.Color = C.Red:Lerp(C.Gold, (math.sin(t * 8) + 1) / 2)
 		else

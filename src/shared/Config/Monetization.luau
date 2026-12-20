@@ -37,6 +37,8 @@ M.Passes = {
 -- hidden = true: off sale on Roblox and not shown in the store, but still
 -- fulfilled if an old receipt arrives.
 M.Products = {
+	-- One-time Starter Pack (offered once per session to players who don't own it)
+	StarterPack = { id = 3748972208, robux = 99, name = "Starter Pack", icon = "🎁", kind = "starter", cash = 250000, luckMinutes = 30, description = "One-time deal: $250K cash, PERMANENT 5x money and 30 min of Golden Luck." },
 	-- Cash packs
 	Cash100K = { id = 3748967277, robux = 75, name = "$100K Cash", icon = "💵", kind = "fixedcash", amount = 100000, description = "Get $100,000 instantly." },
 	Cash500K = { id = 3748967281, robux = 199, name = "$500K Cash", icon = "💸", kind = "fixedcash", amount = 500000, description = "Get $500,000 instantly." },
@@ -44,7 +46,7 @@ M.Products = {
 	Cash5M = { id = 3748967290, robux = 999, name = "$5M Cash", icon = "🏦", kind = "fixedcash", amount = 5000000, description = "Get $5,000,000 instantly." },
 	Cash10M = { id = 3748967294, robux = 1999, name = "$10M Cash", icon = "💎", kind = "fixedcash", amount = 10000000, description = "Get $10,000,000 instantly." },
 	-- Server-wide event
-	Nuke = { id = 3748967403, robux = 15000, name = "LAWN NUKE", icon = "☢️", kind = "nuke", description = "Nuke EVERY server: giant explosion, your name announced everywhere, and every player gets 3x cash for 10 minutes." },
+	Nuke = { id = 3748967403, robux = 15000, name = "LAWN NUKE", icon = "☢️", kind = "nuke", description = "Nuke EVERY server: giant explosion, your name announced everywhere, and every player gets 15x money for 10 minutes." },
 	-- Donations
 	Tip25 = { id = 3748967411, robux = 25, name = "Tip Jar: 25", icon = "💚", kind = "donation", description = "Say thanks with a small donation." },
 	Tip100 = { id = 3748967414, robux = 100, name = "Tip Jar: 100", icon = "💙", kind = "donation", description = "A generous donation." },
@@ -60,13 +62,14 @@ M.Products = {
 
 -- Lawn Nuke event (applies in every server)
 M.Nuke = {
-	cashMult = 3,
+	cashMult = 15,
 	seconds = 600,
 	topic = "MowAMillionNuke", -- MessagingService topic
 }
 
 -- Perk values (kept here so balance is in one place)
 M.Perks = {
+	StarterPackCashMult = 5, -- permanent, from the Starter Pack
 	VipCashMult = 1.2,
 	PremiumCashMult = 1.1, -- Roblox Premium members
 	DoubleCashMult = 2,

@@ -52,6 +52,15 @@ local function grantProduct(player: Player, key: string): boolean
 		G.Economy.GiveReward(player, { kind = "cash", minutes = product.minutesOfEarnings, min = product.minCash })
 	elseif product.kind == "paint" then
 		data.paints[product.paint] = true
+	elseif product.kind == "starter" then
+		-- The 5x and luck are one-time; a repeat purchase (shouldn't happen, the
+		-- offer hides once owned) still gets the cash so nobody pays for nothing.
+		local first = not data.starterPack
+		data.starterPack = true
+		G.Economy.AddCash(player, product.cash)
+		if first then
+			G.Economy.GiveReward(player, { kind = "boost", boost = "luck", minutes = product.luckMinutes })
+		end
 	elseif product.kind == "fixedcash" then
 		G.Economy.AddCash(player, product.amount)
 	elseif product.kind == "donation" then

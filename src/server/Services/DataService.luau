@@ -29,6 +29,7 @@ local function defaultData()
 		badges = {}, -- badge keys already awarded
 		donated = 0, -- Robux given through the Tip Jar
 		nukes = 0, -- Lawn Nukes launched
+		starterPack = false, -- bought the Starter Pack (permanent 5x money)
 		unlockedArea = 1,
 		rebirths = 0,
 		paint = "stock",

@@ -32,6 +32,7 @@ function Economy.PermanentCashMult(player: Player, data): number
 	local m = mower.mult
 	m *= 1 + data.upgrades.value * Upgrades.ById.value.perLevel
 	m *= 1 + data.rebirths * Progression.Rebirth.cashBonusPer
+	if data.starterPack then m *= Perks.StarterPackCashMult end
 	if G.Monetization.HasPass(player, "VIP") then m *= Perks.VipCashMult end
 	if G.Monetization.HasPass(player, "DoubleCash") then m *= Perks.DoubleCashMult end
 	if player.MembershipType == Enum.MembershipType.Premium then m *= Perks.PremiumCashMult end
@@ -177,6 +178,7 @@ function Economy.BuildSnapshot(player: Player)
 		ratePerMinute = Economy.RatePerMinute(player),
 		passes = passes,
 		premium = player.MembershipType == Enum.MembershipType.Premium,
+		starterPack = data.starterPack == true,
 		serverTime = os.time(),
 		retention = G.Retention.Snapshot(player),
 	}
