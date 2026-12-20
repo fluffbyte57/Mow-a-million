@@ -52,9 +52,18 @@ local function grantProduct(player: Player, key: string): boolean
 		G.Economy.GiveReward(player, { kind = "cash", minutes = product.minutesOfEarnings, min = product.minCash })
 	elseif product.kind == "paint" then
 		data.paints[product.paint] = true
+	elseif product.kind == "fixedcash" then
+		G.Economy.AddCash(player, product.amount)
+	elseif product.kind == "donation" then
+		data.donated = (data.donated or 0) + product.robux
+		G.Remotes.Effect:FireClient(player, "Thanks", product.robux)
+	elseif product.kind == "nuke" then
+		data.nukes = (data.nukes or 0) + 1
+		G.Nuke.Launch(player)
 	else
 		return false
 	end
+	G.Achievements.Check(player)
 	G.Remotes.Effect:FireClient(player, "Purchase", product.name)
 	refreshPlayer(player)
 	return true
@@ -97,6 +106,14 @@ local function processReceipt(receiptInfo)
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 	return Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
+-- Studio-only: run any product's effect without a purchase (for testing).
+function M.DebugGrant(player: Player, key: any): (boolean, string)
+	if not RunService:IsStudio() or typeof(key) ~= "string" or not Monetization.Products[key] then
+		return false, "Not available"
+	end
+	return grantProduct(player, key), "[Studio] " .. key
 end
 
 -- Studio-only: test an unconfigured (id = 0) pass/product without buying it.

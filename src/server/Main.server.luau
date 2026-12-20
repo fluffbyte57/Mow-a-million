@@ -37,8 +37,10 @@ local G = {
 	Plaza = require(Services.PlazaService),
 	Leaderboard = require(Services.LeaderboardService),
 	Sell = require(Services.SellService),
+	Nuke = require(Services.NukeService),
+	Achievements = require(Services.AchievementService),
 }
-local order = { "Analytics", "Data", "Monetization", "Economy", "Retention", "Mower", "Grass", "Shop", "Plaza", "Leaderboard", "Sell" }
+local order = { "Analytics", "Data", "Monetization", "Economy", "Retention", "Mower", "Grass", "Shop", "Plaza", "Leaderboard", "Sell", "Nuke", "Achievements" }
 for _, name in order do
 	G[name].Init(G)
 end
@@ -74,6 +76,11 @@ Remotes.Request.OnServerInvoke = function(player: Player, action: any, a: any, b
 		-- Studio-only testing helper; never works in a live server.
 		G.Economy.AddCash(player, a)
 		return true, "[Studio] +" .. a
+	elseif action == "DebugProduct" and game:GetService("RunService"):IsStudio() then
+		-- Studio-only testing helper; never works in a live server.
+		local ok, msg = G.Monetization.DebugGrant(player, a)
+		G.Economy.MarkDirty(player)
+		return ok, msg
 	elseif action == "Hello" then
 		G.Economy.MarkDirty(player)
 		return true, ""

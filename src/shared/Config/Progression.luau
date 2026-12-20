@@ -40,6 +40,7 @@ M.Sounds = {
 	Coin = "rbxassetid://1169806635",
 	LevelUp = "rbxassetid://112485797063762",
 	Click = "rbxassetid://15675059323",
+	Explosion = "rbxassetid://9126102254", -- Pro Sound Effects "Big Explosion Blast"
 }
 
 return M

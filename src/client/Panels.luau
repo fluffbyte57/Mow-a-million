@@ -330,12 +330,41 @@ local function buy(kind: string, key: string)
 end
 
 builders.Store = { title = "💎 Store", color = C.Gold, build = function()
-	section("Game Passes (forever)", 1)
-	local passOrder = { "DoubleCash", "VIP", "DoubleCutting", "AutoMow", "SkinPack" }
+	-- LAWN NUKE banner
+	local nuke = Monetization.Products.Nuke
+	local nukeFrame = K.new("Frame", { Size = UDim2.new(1, 0, 0, 96), BackgroundColor3 = Color3.fromRGB(40, 20, 20), LayoutOrder = 1, Parent = content }, { K.corner(16), K.stroke(C.Red, 3) })
+	K.label({ Text = "☢️ LAWN NUKE", TextSize = 28, TextColor3 = Color3.fromRGB(255, 220, 80), Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -200, 0, 32), Parent = nukeFrame })
+	K.label({ Text = nuke.description, TextSize = 14, TextWrapped = true, TextColor3 = C.White, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(16, 42), Size = UDim2.new(1, -200, 0, 48), Parent = nukeFrame })
+	K.button({ Size = UDim2.fromOffset(160, 64), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Text = "R$ " .. nuke.robux, TextSize = 24, Color = C.Red, Parent = nukeFrame }, function()
+		buy("product", "Nuke")
+	end)
+
+	local function productRows(header: string, order: number, keys: { string }, color: Color3)
+		section(header, order)
+		local rows = {}
+		for i, key in keys do
+			local p = Monetization.Products[key]
+			if p and not p.hidden then
+				local r = row(order + i, p.icon, color, function()
+					buy("product", key)
+				end)
+				r.title.Text = p.name
+				r.sub.Text = p.description
+				rows[key] = r
+			end
+		end
+		return rows
+	end
+
+	local cashRows = productRows("💵 Cash Packs", 10, { "Cash100K", "Cash500K", "Cash1M", "Cash5M", "Cash10M" }, C.Green)
+	local boostRows = productRows("⏱️ Boosts & Paint", 20, { "CashBoost15", "LuckBoost15", "CosmeticBundle" }, C.Blue)
+
+	section("🎟️ Game Passes (forever)", 30)
+	local passOrder = { "AutoMow", "DoubleCash", "VIP", "DoubleCutting", "SkinPack" }
 	local passRows = {}
 	for i, key in passOrder do
 		local p = Monetization.Passes[key]
-		local r = row(1 + i, p.icon, C.Gold, function()
+		local r = row(30 + i, p.icon, C.Gold, function()
 			if State.Snapshot.passes[key] then return end
 			buy("pass", key)
 		end)
@@ -343,18 +372,10 @@ builders.Store = { title = "💎 Store", color = C.Gold, build = function()
 		r.sub.Text = p.description
 		passRows[key] = r
 	end
-	section("Boosts & Bundles", 20)
-	local prodOrder = { "CashBoost15", "LuckBoost15", "CashSmall", "CashMedium", "CashLarge", "CosmeticBundle" }
-	local prodRows = {}
-	for i, key in prodOrder do
-		local p = Monetization.Products[key]
-		local r = row(20 + i, p.icon, C.Blue, function()
-			buy("product", key)
-		end)
-		r.title.Text = p.name
-		prodRows[key] = r
-	end
+
+	local tipRows = productRows("💚 Tip Jar (donations)", 40, { "Tip25", "Tip100", "Tip500", "Tip1000" }, C.Pink)
 	K.label({ Text = "Everything in Mow A Million can be earned for free. Purchases are optional and help support the game!", TextSize = 14, TextWrapped = true, TextColor3 = Color3.fromRGB(110, 116, 140), Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 99, Parent = content })
+
 	return function(s)
 		local studio = RunService:IsStudio() and Monetization.STUDIO_TEST_GRANTS
 		for key, r in passRows do
@@ -367,19 +388,16 @@ builders.Store = { title = "💎 Store", color = C.Gold, build = function()
 				setBtn(r.button, "R$ " .. p.robux, C.Green)
 			end
 		end
-		for key, r in prodRows do
-			local p = Monetization.Products[key]
-			local desc = p.description
-			if p.kind == "cash" then
-				desc = "Get ~" .. Format.Cash(math.max(p.minCash, s.ratePerMinute * p.minutesOfEarnings)) .. " instantly."
-			end
-			r.sub.Text = desc
-			if p.kind == "paint" and s.paints[p.paint] then
-				setBtn(r.button, "OWNED ✔", C.Gray)
-			elseif p.id == 0 then
-				setBtn(r.button, if studio then "TEST (Studio)" else "Soon", C.Gray)
-			else
-				setBtn(r.button, "R$ " .. p.robux, C.Green)
+		for _, group in { cashRows, boostRows, tipRows } do
+			for key, r in group do
+				local p = Monetization.Products[key]
+				if p.kind == "paint" and s.paints[p.paint] then
+					setBtn(r.button, "OWNED ✔", C.Gray)
+				elseif p.id == 0 then
+					setBtn(r.button, if studio then "TEST (Studio)" else "Soon", C.Gray)
+				else
+					setBtn(r.button, "R$ " .. p.robux, C.Green)
+				end
 			end
 		end
 	end

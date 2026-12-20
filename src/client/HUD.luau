@@ -158,6 +158,7 @@ end
 local cashChip, cashChipText = chip(1, C.Green)
 local luckChip, luckChipText = chip(2, C.Gold)
 local partyChip, partyChipText = chip(3, C.Pink)
+local frenzyChip, frenzyChipText = chip(3, C.Red)
 local eventChips = {}
 for i = 1, 2 do
 	local f, t = chip(3 + i, C.Purple)
@@ -279,6 +280,74 @@ function HUD.Celebrate(title: string, sub: string, big: boolean?)
 	end)
 end
 
+--------------------------------------------------------------------- lawn nuke
+local flash = K.new("Frame", {
+	Name = "NukeFlash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 250, 230),
+	BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 30, Visible = false, Parent = gui,
+})
+
+local function mushroomCloud()
+	local cam = Workspace.CurrentCamera
+	if not cam then return end
+	local look = cam.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = if flat.Magnitude > 0.01 then flat.Unit else Vector3.new(0, 0, -1)
+	local base = Vector3.new(cam.CFrame.Position.X, 0, cam.CFrame.Position.Z) + flat * 260
+	local model = Instance.new("Model")
+	model.Name = "NukeCloud"
+	local function piece(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType)
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Material = Enum.Material.Neon
+		p.Shape = shape
+		p.Color = color
+		p.Size = size * 0.05
+		p.CFrame = cf
+		p.Parent = model
+		TweenService:Create(p, TweenInfo.new(3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = size }):Play()
+		task.delay(2.5, function()
+			TweenService:Create(p, TweenInfo.new(6), { Color = Color3.fromRGB(120, 110, 105), Transparency = 0.15 }):Play()
+		end)
+		task.delay(10, function()
+			TweenService:Create(p, TweenInfo.new(4), { Transparency = 1 }):Play()
+		end)
+		return p
+	end
+	local orange, yellow = Color3.fromRGB(255, 140, 40), Color3.fromRGB(255, 230, 120)
+	piece(Vector3.new(120, 30, 30), CFrame.new(base + Vector3.new(0, 60, 0)) * CFrame.Angles(0, 0, math.rad(90)), orange, Enum.PartType.Cylinder)
+	piece(Vector3.new(100, 100, 100), CFrame.new(base + Vector3.new(0, 130, 0)), yellow, Enum.PartType.Ball)
+	piece(Vector3.new(14, 160, 160), CFrame.new(base + Vector3.new(0, 105, 0)) * CFrame.Angles(0, 0, math.rad(90)), orange, Enum.PartType.Cylinder)
+	piece(Vector3.new(6, 220, 220), CFrame.new(base + Vector3.new(0, 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(255, 200, 120), Enum.PartType.Cylinder)
+	model.Parent = workspace
+	task.delay(15, function() model:Destroy() end)
+end
+
+function HUD.Nuke(name: string, mult: number, seconds: number)
+	Sound.Play("Explosion", 1)
+	flash.Visible = true
+	flash.BackgroundTransparency = 0
+	TweenService:Create(flash, TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 }):Play()
+	task.delay(1.7, function() flash.Visible = false end)
+	mushroomCloud()
+	-- camera shake
+	local t0 = os.clock()
+	RunService:BindToRenderStep("MowNukeShake", Enum.RenderPriority.Camera.Value + 1, function()
+		local e = os.clock() - t0
+		if e > 2.5 then
+			RunService:UnbindFromRenderStep("MowNukeShake")
+			return
+		end
+		local k = (1 - e / 2.5) * 0.04
+		local cam = Workspace.CurrentCamera
+		cam.CFrame *= CFrame.Angles((math.random() - 0.5) * k, (math.random() - 0.5) * k, (math.random() - 0.5) * k)
+	end)
+	HUD.Celebrate("☢️ LAWN NUKE!", string.format("%s nuked every server! %dx cash for %d min", name, mult, math.floor(seconds / 60)), true)
+end
+
 --------------------------------------------------------------------- update
 local function boostLeft(s, name: string): number
 	return (s.boosts[name] or 0) - State.ServerNow()
@@ -363,6 +432,9 @@ local function refresh()
 		partyChip.Visible = pl > 0
 		partyChipText.Text = "🎉 LAWN PARTY " .. r.server.partyMult .. "x  " .. Format.Time(pl)
 		partyProgress.Visible = pl <= 0
+		local fl = (r.server.frenzyEnd or 0) - State.ServerNow()
+		frenzyChip.Visible = fl > 0
+		frenzyChipText.Text = (r.server.frenzyLabel or "FRENZY") .. " " .. tostring(r.server.frenzyMult or 1) .. "x  " .. Format.Time(fl)
 		setPartyBar(r.server.progress / r.server.goal)
 		for i, chipRef in eventChips do
 			local e = r.events[i]
@@ -442,7 +514,7 @@ function HUD.Start()
 		end
 	end)
 
-	State.Remotes.Effect.OnClientEvent:Connect(function(kind, arg, arg2)
+	State.Remotes.Effect.OnClientEvent:Connect(function(kind, arg, arg2, arg3)
 		if kind == "LevelUp" then
 			HUD.Celebrate("NEW MOWER!", tostring(arg), true)
 		elseif kind == "AreaUnlocked" then
@@ -454,6 +526,13 @@ function HUD.Start()
 		elseif kind == "Reward" then
 			showToast("🎁 " .. tostring(arg), C.Purple)
 			Sound.Play("LevelUp", 0.35, 1.2)
+		elseif kind == "Nuke" then
+			HUD.Nuke(tostring(arg), tonumber(arg2) or 3, tonumber(arg3) or 600)
+		elseif kind == "Badge" then
+			showToast("🏅 Badge unlocked: " .. tostring(arg) .. "!", C.Purple)
+			Sound.Play("LevelUp", 0.4, 1.3)
+		elseif kind == "Thanks" then
+			showToast("💚 Thank you for donating R$" .. tostring(arg) .. "!", C.Green)
 		elseif kind == "Sold" then
 			showToast(string.format("💰 Sold %s grass for %s!", Format.Number(arg2 or 0), Format.Cash(arg or 0)), C.Gold)
 			Sound.Play("Coin", 0.6, 1.1)

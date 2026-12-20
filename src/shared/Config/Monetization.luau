@@ -31,13 +31,38 @@ M.Passes = {
 --  kind "boost"  : adds `minutes` to the named boost
 --  kind "cash"   : gives cash = current earning rate * `minutesOfEarnings` (min `minCash`)
 --  kind "paint"  : unlocks a cosmetic paint (`paint` id)
+--  kind "fixedcash": gives exactly `amount` cash
+--  kind "donation" : a tip; counts toward donation badges
+--  kind "nuke"     : launches a Lawn Nuke in every server (see M.Nuke)
+-- hidden = true: off sale on Roblox and not shown in the store, but still
+-- fulfilled if an old receipt arrives.
 M.Products = {
+	-- Cash packs
+	Cash100K = { id = 3748967277, robux = 75, name = "$100K Cash", icon = "💵", kind = "fixedcash", amount = 100000, description = "Get $100,000 instantly." },
+	Cash500K = { id = 3748967281, robux = 199, name = "$500K Cash", icon = "💸", kind = "fixedcash", amount = 500000, description = "Get $500,000 instantly." },
+	Cash1M = { id = 3748967285, robux = 499, name = "$1M Cash", icon = "💰", kind = "fixedcash", amount = 1000000, description = "Get $1,000,000 instantly." },
+	Cash5M = { id = 3748967290, robux = 999, name = "$5M Cash", icon = "🏦", kind = "fixedcash", amount = 5000000, description = "Get $5,000,000 instantly." },
+	Cash10M = { id = 3748967294, robux = 1999, name = "$10M Cash", icon = "💎", kind = "fixedcash", amount = 10000000, description = "Get $10,000,000 instantly." },
+	-- Server-wide event
+	Nuke = { id = 3748967403, robux = 15000, name = "LAWN NUKE", icon = "☢️", kind = "nuke", description = "Nuke EVERY server: giant explosion, your name announced everywhere, and every player gets 3x cash for 10 minutes." },
+	-- Donations
+	Tip25 = { id = 3748967411, robux = 25, name = "Tip Jar: 25", icon = "💚", kind = "donation", description = "Say thanks with a small donation." },
+	Tip100 = { id = 3748967414, robux = 100, name = "Tip Jar: 100", icon = "💙", kind = "donation", description = "A generous donation." },
+	Tip500 = { id = 3748967420, robux = 500, name = "Tip Jar: 500", icon = "💜", kind = "donation", description = "A huge donation. Big Supporter badge!" },
+	Tip1000 = { id = 3748967425, robux = 1000, name = "Tip Jar: 1000", icon = "💛", kind = "donation", description = "Legendary donation. Big Supporter badge!" },
 	CashBoost15 = { id = 3748464978, robux = 49, name = "2x Cash (15 min)", icon = "⏱️", kind = "boost", boost = "cash", minutes = 15, description = "Double cash for 15 minutes. Stacks time." },
 	LuckBoost15 = { id = 3748464982, robux = 39, name = "Golden Luck (15 min)", icon = "🍀", kind = "boost", boost = "luck", minutes = 15, description = "Triple golden-clipping chance for 15 minutes." },
-	CashSmall = { id = 3748464989, robux = 29, name = "Pocket Cash", icon = "💸", kind = "cash", minutesOfEarnings = 10, minCash = 500, description = "About 10 minutes of your current earnings." },
-	CashMedium = { id = 3748464992, robux = 99, name = "Wallet of Cash", icon = "💰", kind = "cash", minutesOfEarnings = 45, minCash = 2500, description = "About 45 minutes of your current earnings." },
-	CashLarge = { id = 3748464997, robux = 299, name = "Vault of Cash", icon = "🏦", kind = "cash", minutesOfEarnings = 180, minCash = 12000, description = "About 3 hours of your current earnings." },
+	CashSmall = { hidden = true, id = 3748464989, robux = 29, name = "Pocket Cash", icon = "💸", kind = "cash", minutesOfEarnings = 10, minCash = 500, description = "About 10 minutes of your current earnings." },
+	CashMedium = { hidden = true, id = 3748464992, robux = 99, name = "Wallet of Cash", icon = "💰", kind = "cash", minutesOfEarnings = 45, minCash = 2500, description = "About 45 minutes of your current earnings." },
+	CashLarge = { hidden = true, id = 3748464997, robux = 299, name = "Vault of Cash", icon = "🏦", kind = "cash", minutesOfEarnings = 180, minCash = 12000, description = "About 3 hours of your current earnings." },
 	CosmeticBundle = { id = 3748464999, robux = 99, name = "Candy Pop Paint", icon = "🍬", kind = "paint", paint = "candy", description = "A sweet limited paint for any mower." },
+}
+
+-- Lawn Nuke event (applies in every server)
+M.Nuke = {
+	cashMult = 3,
+	seconds = 600,
+	topic = "MowAMillionNuke", -- MessagingService topic
 }
 
 -- Perk values (kept here so balance is in one place)

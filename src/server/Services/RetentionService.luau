@@ -14,6 +14,8 @@ local G
 local serverGrass = 0
 local nextParty = Retention.ServerMilestone.grassPerParty
 local partyEnd = 0
+-- Frenzy: a timed server-wide cash multiplier started by a Lawn Nuke.
+local frenzyEnd, frenzyMult, frenzyLabel = 0, 1, ""
 
 local function today(): number
 	return os.time() // 86400
@@ -66,7 +68,21 @@ function R.EventMults(): (number, number)
 end
 
 function R.PartyMult(): number
-	return if os.time() < partyEnd then Retention.ServerMilestone.partyMult else 1
+	local now = os.time()
+	local m = if now < partyEnd then Retention.ServerMilestone.partyMult else 1
+	if now < frenzyEnd then m *= frenzyMult end
+	return m
+end
+
+-- Start (or extend) a frenzy for everyone in this server.
+function R.StartFrenzy(mult: number, seconds: number, label: string)
+	local now = os.time()
+	frenzyEnd = math.max(frenzyEnd, now) + seconds
+	frenzyMult = mult
+	frenzyLabel = label
+	for _, p in Players:GetPlayers() do
+		G.Economy.MarkDirty(p)
+	end
 end
 
 function R.AddServerGrass(amount: number)
@@ -210,6 +226,9 @@ function R.Snapshot(player: Player)
 			goal = Retention.ServerMilestone.grassPerParty,
 			partyEnd = partyEnd,
 			partyMult = Retention.ServerMilestone.partyMult,
+			frenzyEnd = frenzyEnd,
+			frenzyMult = frenzyMult,
+			frenzyLabel = frenzyLabel,
 		},
 		events = eventCache.list,
 	}
